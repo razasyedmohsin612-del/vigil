@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VIGIL Analyst Dashboard</title>
+<link rel="icon" href="assets/vigil-logo.png">
+<style>
+:root{--bg:#f5f8fc;--surface:#fff;--text:#0b1b33;--muted:#53627a;--line:#dbe4ef;--navy:#071a33;--navy2:#0a2447;--accent:#14b8c4;--accent2:#2563eb;--danger:#b42318;--warn:#b54708;--ok:#067647}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0b0a26;--surface:#15133d;--text:#ecebff;--muted:#a9a7d2;--line:#2a2766;--navy:#0c0b2a;--navy2:#17144a}}
+:root[data-theme="dark"]{--bg:#0b0a26;--surface:#15133d;--text:#ecebff;--muted:#a9a7d2;--line:#2a2766;--navy:#0c0b2a;--navy2:#17144a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--navy);color:#fff;padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.3px}
+.brand img{width:36px;height:36px;border-radius:8px;object-fit:contain;background:#0b1b33}
+.brand span{font-weight:500;font-size:14px;opacity:.75;margin-left:6px}
+.keybox{display:flex;gap:8px;align-items:center;font-size:13px}
+.keybox input{padding:8px 10px;border-radius:8px;border:1px solid #2a4a73;background:#0b1b33;color:#fff;min-width:220px}
+main{max-width:1200px;margin:0 auto;padding:20px}
+h2{font-size:18px;margin:28px 0 12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card b{display:block;font-size:26px;margin-top:4px}
+.card small{color:var(--muted)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--navy2);color:#fff;font-weight:700}
+.sev{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:12px;text-transform:uppercase}
+.sev.critical{background:#fde8e6;color:var(--danger)}
+.sev.high{background:#fef0e0;color:var(--warn)}
+.sev.medium{background:#e6f4f5;color:#0e7c86}
+.sev.low{background:#eef2f7;color:var(--muted)}
+ul.reasons{margin:0;padding-left:18px;color:var(--muted);font-size:13px}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:8px;padding:6px 10px;cursor:pointer;margin:2px}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:var(--accent2);border-color:var(--accent2);color:#fff}
+.msg{margin:12px 0;padding:10px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--line);display:none}
+.muted{color:var(--muted);font-size:13px}
+.note{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:14px}
+code{font-size:13px}
+.wrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="assets/vigil-logo.png" alt="VIGIL logo">VIGIL <span>Analyst dashboard</span></div>
+  <div class="keybox">
+    <label for="key">Admin key</label>
+    <input id="key" type="password" placeholder="Enter X-Admin-Key" autocomplete="off">
+    <button id="save-key" type="button">Use key</button>
+  </div>
+</header>
+
+<main>
+  <div id="msg" class="msg" role="status"></div>
+
+  <h2>Overview</h2>
+  <div class="cards">
+    <div class="card"><small>Events ingested</small><b id="s-events">–</b></div>
+    <div class="card"><small>User-days scored</small><b id="s-days">–</b></div>
+    <div class="card"><small>Open alerts</small><b id="s-open">–</b></div>
+    <div class="card"><small>Critical alerts</small><b id="s-crit">–</b></div>
+  </div>
+
+  <h2>Open alerts</h2>
+  <p class="muted">Highest risk first. Each reason is a rule or a model deviation, shown in plain English.</p>
+  <div class="wrap"><table>
+    <thead><tr><th>#</th><th>User</th><th>Day</th><th>Risk</th><th>Why it was flagged</th><th>Decision</th></tr></thead>
+    <tbody id="alerts"><tr><td colspan="6" class="muted">Enter the admin key to load alerts.</td></tr></tbody>
+  </table></div>
+  <p class="muted">
+    Export:
+    <button type="button" data-export="csv">Download CSV</button>
+    <button type="button" data-export="json">Download JSON</button>
+  </p>
+
+  <h2>Model evaluation</h2>
+  <div id="eval" class="note">Loading…</div>
+
+  <h2>Recent audit log</h2>
+  <div class="wrap"><table>
+    <thead><tr><th>When (UTC)</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
+    <tbody id="audit"><tr><td colspan="5" class="muted">Needs the admin key.</td></tr></tbody>
+  </table></div>
+</main>
+
+<script>
+(function(){
+  var KEY_NAME = 'vigilAdminKey';
+  var $ = function(id){ return document.getElementById(id); };
+  var keyInput = $('key');
+  try { keyInput.value = sessionStorage.getItem(KEY_NAME) || ''; } catch (e) {}
+
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function flash(text, ok){
+    var m = $('msg'); m.textContent = text; m.hidden = false; m.style.display = 'block';
+    m.style.color = ok ? 'var(--ok)' : 'var(--danger)';
+    setTimeout(function(){ m.style.display = 'none'; }, 4000);
+  }
+  function adminKey(){ return keyInput.value.trim(); }
+  function headers(){ var h = {}; if (adminKey()) h['X-Admin-Key'] = adminKey(); return h; }
+
+  function api(path, opts){
+    opts = opts || {};
+    opts.headers = Object.assign({}, headers(), opts.headers || {});
+    return fetch(path, opts).then(function(r){
+      if (r.status === 401) throw new Error('Wrong or missing admin key');
+      if (!r.ok) throw new Error('Request failed: ' + r.status);
+      return r.json();
+    });
+  }
+
+  function loadStats(){
+    return fetch('/api/stats').then(function(r){ return r.json(); }).then(function(s){
+      $('s-events').textContent = s.events;
+      $('s-days').textContent = s.user_days;
+      $('s-open').textContent = (s.alerts_by_status && s.alerts_by_status.open) || 0;
+      $('s-crit').textContent = (s.alerts_by_severity && s.alerts_by_severity.critical) || 0;
+    });
+  }
+
+  function loadAlerts(){
+    return api('/api/alerts?status=open&limit=200').then(function(rows){
+      var tb = $('alerts');
+      if (!rows.length){ tb.innerHTML = '<tr><td colspan="6" class="muted">No open alerts.</td></tr>'; return; }
+      tb.innerHTML = rows.map(function(a){
+        var reasons = a.reasons.map(function(r){ return '<li>' + esc(r.message) + (r.source === 'ml' ? ' <em>(model)</em>' : '') + '</li>'; }).join('');
+        return '<tr>' +
+          '<td>' + a.id + '</td>' +
+          '<td><b>' + esc(a.user_id) + '</b><br><span class="muted">' + esc(a.department) + '</span></td>' +
+          '<td>' + esc(a.day) + '</td>' +
+          '<td><span class="sev ' + esc(a.severity) + '">' + esc(a.severity) + '</span><br>' + a.risk_score + '</td>' +
+          '<td><ul class="reasons">' + reasons + '</ul></td>' +
+          '<td><button type="button" class="primary" data-review="approved" data-id="' + a.id + '">Confirm</button>' +
+          '<button type="button" data-review="escalated" data-id="' + a.id + '">Escalate</button>' +
+          '<button type="button" data-review="dismissed" data-id="' + a.id + '">Dismiss</button></td>' +
+          '</tr>';
+      }).join('');
+    });
+  }
+
+  function loadEval(){
+    return fetch('/api/evaluation').then(function(r){
+      if (!r.ok) throw new Error('none');
+      return r.json();
+    }).then(function(e){
+      var t = e.at_threshold, f = e.threshold_free, d = e.dataset;
+      function row(label, m){ return '<tr><td>' + label + '</td><td>' + m.precision + '</td><td>' + m.recall + '</td><td>' + m.f1 + '</td><td>' + m.tp + '</td><td>' + m.fp + '</td><td>' + m.fn + '</td></tr>'; }
+      $('eval').innerHTML =
+        '<p>' + d.user_days + ' user-days, ' + d.malicious_user_days + ' malicious. ' + esc(e.protocol) + '</p>' +
+        '<div class="wrap"><table><thead><tr><th>Predictor (at threshold)</th><th>Precision</th><th>Recall</th><th>F1</th><th>TP</th><th>FP</th><th>FN</th></tr></thead><tbody>' +
+        row('Rules only', t.rules_only) + row('ML only (top 5%)', t.ml_only_top5pct) + row('Combined (alert)', t.combined) +
+        '</tbody></table></div>' +
+        '<p class="muted">Threshold-free ROC-AUC: rules ' + f.rules_only.roc_auc + ', ML ' + f.ml_only.roc_auc + ', combined ' + f.combined.roc_auc + '.</p>' +
+        '<ul class="muted">' + e.caveats.map(function(c){ return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>';
+    }).catch(function(){
+      $('eval').innerHTML = 'No evaluation yet. Run <code>python -m app.cli init-demo</code>.';
+    });
+  }
+
+  function loadAudit(){
+    return api('/api/audit?limit=25').then(function(rows){
+      $('audit').innerHTML = rows.length ? rows.map(function(r){
+        return '<tr><td>' + esc(r.at.replace('T',' ').slice(0,19)) + '</td><td>' + esc(r.actor) + '</td><td>' + esc(r.action) +
+          '</td><td>' + esc(r.target) + '</td><td class="muted">' + esc(r.detail) + '</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="muted">No entries yet.</td></tr>';
+    });
+  }
+
+  function refreshAll(){
+    loadStats();
+    loadEval();
+    Promise.all([loadAlerts(), loadAudit()]).catch(function(err){ flash(err.message, false); });
+  }
+
+  $('save-key').addEventListener('click', function(){
+    try { sessionStorage.setItem(KEY_NAME, adminKey()); } catch (e) {}
+    refreshAll();
+    flash('Admin key set for this browser tab.', true);
+  });
+
+  $('alerts').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-review]');
+    if (!b) return;
+    var notes = window.prompt('Your name, then optional notes after a comma.', 'Analyst, ');
+    if (notes === null) return;
+    var parts = notes.split(',');
+    var analyst = (parts.shift() || 'Analyst').trim() || 'Analyst';
+    var body = { decision: b.getAttribute('data-review'), analyst: analyst, notes: parts.join(',').trim() };
+    api('/api/alerts/' + b.getAttribute('data-id') + '/review', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+    }).then(function(){ flash('Alert ' + body.decision + '.', true); refreshAll(); })
+      .catch(function(err){ flash(err.message, false); });
+  });
+
+  document.querySelectorAll('button[data-export]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var fmt = b.getAttribute('data-export');
+      fetch('/api/export/alerts?format=' + fmt, { headers: headers() }).then(function(r){
+        if (!r.ok) throw new Error('Wrong or missing admin key');
+        return r.blob();
+      }).then(function(blob){
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'vigil-alerts.' + fmt;
+        document.body.appendChild(a); a.click(); a.remove();
+      }).catch(function(err){ flash(err.message, false); });
+    });
+  });
+
+  refreshAll();
+})();
+</script>
+</body>
+</html>

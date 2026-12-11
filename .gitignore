@@ -1,0 +1,63 @@
+# Python virtual environments
+venv/
+.venv/
+env/
+ENV/
+backend/venv/
+backend/.venv/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment & secret files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# Local databases & backups (preserved on disk, excluded from Git)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.bak
+backups/
+
+# Build outputs
+dist/
+build/
+*.egg-info/
+.next/
+out/
+
+# Node modules
+node_modules/
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# Generated logs
+*.log
+logs/
+
+# OS-specific metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db

@@ -1,0 +1,71 @@
+{
+  "generated_at": "2026-12-11T03:08:43+00:00",
+  "dataset": {
+    "user_days": 880,
+    "malicious_user_days": 20,
+    "scenarios": {
+      "insider": {
+        "positives": 18,
+        "detected": 18,
+        "recall": 1.0
+      },
+      "ransomware": {
+        "positives": 2,
+        "detected": 2,
+        "recall": 1.0
+      }
+    }
+  },
+  "protocol": "5-fold stratified cross-validation. The Isolation Forest is fitted on training folds only. Labels are used only for scoring.",
+  "threshold_free": {
+    "rules_only": {
+      "roc_auc": 1.0,
+      "average_precision": 1.0
+    },
+    "ml_only": {
+      "roc_auc": 0.997,
+      "average_precision": 0.946
+    },
+    "combined": {
+      "roc_auc": 1.0,
+      "average_precision": 1.0
+    }
+  },
+  "at_threshold": {
+    "alert_threshold": 60,
+    "rules_only": {
+      "precision": 1.0,
+      "recall": 0.85,
+      "f1": 0.919,
+      "tp": 17,
+      "fp": 0,
+      "fn": 3,
+      "tn": 860
+    },
+    "ml_only_top5pct": {
+      "precision": 0.432,
+      "recall": 0.95,
+      "f1": 0.594,
+      "tp": 19,
+      "fp": 25,
+      "fn": 1,
+      "tn": 835
+    },
+    "combined": {
+      "precision": 0.8,
+      "recall": 1.0,
+      "f1": 0.889,
+      "tp": 20,
+      "fp": 5,
+      "fn": 0,
+      "tn": 855
+    }
+  },
+  "caveats": [
+    "The data is synthetic. Results show the pipeline works, not real-world accuracy.",
+    "The rules were written around the same signals the generator produces, so rule scores are optimistic. Treat them as a pipeline check.",
+    "ML-only precision is low at the top-5% cut-off. This is why the ML layer adds at most ML_WEIGHT points and cannot raise an alert alone.",
+    "Only a few dozen user-days are malicious, so precision and recall vary a lot between runs.",
+    "Re-run the evaluation on real labelled logs before relying on any number here."
+  ]
+}
