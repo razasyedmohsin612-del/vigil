@@ -145,6 +145,48 @@ code{font-size:13px}
         <div style="flex:1;min-width:220px"><label for="inc-note-text">Investigation note</label><input id="inc-note-text" type="text" required minlength="2" style="width:100%" placeholder="Record findings or evidence"></div>
         <div><button type="submit">Add Note</button></div>
       </form>
+      <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+        <h4 style="margin:0 0 8px">AI Security Copilot (Incident Investigation)</h4>
+        <div class="form-row">
+          <div style="flex:1;min-width:240px"><label for="inc-ai-prompt">Ask Copilot about this incident</label><input id="inc-ai-prompt" type="text" style="width:100%" value="Summarize this incident, explain correlated alerts, and recommend investigation steps."></div>
+          <div><button id="inc-ai-btn" class="primary" type="button">Analyze with Copilot</button></div>
+        </div>
+        <div id="inc-ai-out" class="muted"></div>
+      </div>
+    </div>
+
+    <h2>AI Security Copilot &amp; Knowledge Base (RAG)</h2>
+    <div class="note">
+      <p id="copilot-status-line" class="muted">Checking AI Copilot status…</p>
+      <form id="kb-upload-form" class="form-row">
+        <div><label for="kb-title">Document title</label><input id="kb-title" type="text" required minlength="2" placeholder="Incident Response Playbook"></div>
+        <div><label for="kb-cat">Category</label>
+          <select id="kb-cat"><option value="policy">policy</option><option value="playbook">playbook</option><option value="standard">standard</option></select>
+        </div>
+        <div><label for="kb-file">File (.txt, .md, .pdf)</label><input id="kb-file" type="file" accept=".txt,.md,.pdf" required></div>
+        <div><button type="submit">Upload &amp; Index</button></div>
+      </form>
+      <div class="wrap"><table>
+        <thead><tr><th>ID</th><th>Title</th><th>File</th><th>Category</th><th>Chunks</th><th>Action</th></tr></thead>
+        <tbody id="kb-docs-body"><tr><td colspan="6" class="muted">Loading knowledge base…</td></tr></tbody>
+      </table></div>
+    </div>
+
+    <h2>Post-Quantum Cryptography (ML-KEM-768 &amp; ML-DSA-65 Demonstration)</h2>
+    <div class="note">
+      <p class="muted"><strong>Demonstration Notice:</strong> Uses NIST FIPS 203 (ML-KEM-768) and FIPS 204 (ML-DSA-65) for PQC workflow demonstration; not a certified production cryptographic system. Private keys never leave the backend.</p>
+      <div class="form-row">
+        <div><label for="pqc-algo">Algorithm</label>
+          <select id="pqc-algo"><option value="ML-KEM-768">ML-KEM-768</option><option value="ML-DSA-65">ML-DSA-65</option></select>
+        </div>
+        <div><label for="pqc-label">Key label</label><input id="pqc-label" type="text" value="soc-demo-key"></div>
+        <div><button id="pqc-gen-btn" class="primary" type="button">Generate PQC Keypair</button></div>
+      </div>
+      <div class="wrap"><table>
+        <thead><tr><th>ID</th><th>Algorithm</th><th>Label</th><th>Fingerprint</th><th>Demo Action</th></tr></thead>
+        <tbody id="pqc-keys-body"><tr><td colspan="5" class="muted">Loading PQC keys…</td></tr></tbody>
+      </table></div>
+      <div id="pqc-demo-out" class="muted" style="margin-top:10px"></div>
     </div>
 
     <h2>Model evaluation</h2>
@@ -357,9 +399,49 @@ code{font-size:13px}
     });
   }
 
+  function renderCopilotResult(targetEl, res){
+    if (res.status !== 'completed' || !res.analysis) {
+      targetEl.innerHTML = '<p><strong>Status:</strong> <code>' + esc(res.status) + '</code> — ' + esc(res.reason || 'Unavailable') + '</p>';
+      return;
+    }
+    var a = res.analysis;
+    var refs = (res.evidence_refs || []).map(function(r){ return '<li><code>' + esc(r.ref_id) + '</code> ' + esc(r.title) + '</li>'; }).join('');
+    targetEl.innerHTML =
+      '<p><strong>Summary</strong> (' + esc(res.model_used) + (res.cached ? ', cached' : '') + '): ' + esc(a.summary) + '</p>' +
+      '<p><strong>Observed Facts:</strong></p><ul>' + (a.observed_facts || []).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      '<p><strong>AI Interpretations (Advisory):</strong></p><ul>' + (a.ai_interpretations || []).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      '<p><strong>Recommended Steps:</strong></p><ul>' + (a.recommended_steps || []).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      '<p><strong>Evidence References:</strong></p><ul>' + refs + '</ul>' +
+      (a.uncertainty_note ? '<p class="muted"><strong>Uncertainty:</strong> ' + esc(a.uncertainty_note) + '</p>' : '');
+  }
+
+  function loadCopilotAndKnowledge(){
+    api('/api/copilot/status').then(function(s){
+      $('copilot-status-line').textContent = 'Model: ' + s.model + ' | Max output tokens: ' + s.max_output_tokens + ' | OpenAI key: ' + (s.configured ? 'Configured' : 'Not configured (RAG & core detection still active)');
+    }).catch(function(){});
+    api('/api/knowledge/documents').then(function(docs){
+      $('kb-docs-body').innerHTML = docs.length ? docs.map(function(d){
+        return '<tr><td>' + d.id + '</td><td>' + esc(d.title) + '</td><td><code>' + esc(d.filename) + '</code></td><td>' + esc(d.category) + '</td><td>' + d.chunk_count + '</td><td><button type="button" data-kb-del="' + d.id + '">Delete</button></td></tr>';
+      }).join('') : '<tr><td colspan="6" class="muted">No knowledge documents uploaded yet.</td></tr>';
+    }).catch(function(){});
+  }
+
+  function loadPqc(){
+    api('/api/pqc/keys').then(function(keys){
+      $('pqc-keys-body').innerHTML = keys.length ? keys.map(function(k){
+        var act = k.algorithm === 'ML-KEM-768'
+          ? '<button type="button" data-pqc-kem="' + k.id + '">Run KEM Demo</button>'
+          : '<button type="button" data-pqc-dsa="' + k.id + '">Sign &amp; Verify Demo</button>';
+        return '<tr><td>' + k.id + '</td><td><code>' + esc(k.algorithm) + '</code></td><td>' + esc(k.label) + '</td><td><code>' + esc(k.fingerprint.slice(0,16)) + '…</code></td><td>' + act + '</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="muted">No PQC keys generated yet.</td></tr>';
+    }).catch(function(){});
+  }
+
   function refreshAnalyst(){
     loadStats();
     loadEval();
+    loadCopilotAndKnowledge();
+    loadPqc();
     Promise.all([loadAlerts(), loadIncidents(), loadAudit()]).catch(function(err){ flash(err.message, false); });
   }
 
@@ -407,6 +489,71 @@ code{font-size:13px}
       body: JSON.stringify({ decision: b.getAttribute('data-c-decide'), notes: 'Decided from incident view' })
     }).then(function(){ flash('Containment updated.', true); openIncident(activeIncidentId); refreshAnalyst(); })
       .catch(function(err){ flash(err.message, false); });
+  });
+
+  $('inc-ai-btn').addEventListener('click', function(){
+    if (!activeIncidentId) return;
+    $('inc-ai-out').textContent = 'Analyzing incident evidence…';
+    api('/api/copilot/incidents/' + activeIncidentId + '/analyze', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ prompt: $('inc-ai-prompt').value.trim() })
+    }).then(function(res){ renderCopilotResult($('inc-ai-out'), res); })
+      .catch(function(e){ $('inc-ai-out').textContent = e.message; });
+  });
+  $('kb-upload-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var fd = new FormData();
+    fd.append('title', $('kb-title').value.trim());
+    fd.append('category', $('kb-cat').value);
+    fd.append('file', $('kb-file').files[0]);
+    fetch('/api/knowledge/documents', { method: 'POST', credentials: 'same-origin', body: fd })
+      .then(function(r){ if (!r.ok) throw new Error('Upload failed: ' + r.status); return r.json(); })
+      .then(function(){ $('kb-upload-form').reset(); flash('Document indexed.', true); loadCopilotAndKnowledge(); })
+      .catch(function(err){ flash(err.message, false); });
+  });
+  $('kb-docs-body').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-kb-del]');
+    if (!b) return;
+    api('/api/knowledge/documents/' + b.getAttribute('data-kb-del'), { method: 'DELETE' })
+      .then(function(){ flash('Document deleted.', true); loadCopilotAndKnowledge(); })
+      .catch(function(err){ flash(err.message, false); });
+  });
+  $('pqc-gen-btn').addEventListener('click', function(){
+    api('/api/pqc/keys/generate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ algorithm: $('pqc-algo').value, label: $('pqc-label').value.trim() || 'demo-key' })
+    }).then(function(){ flash('PQC keypair generated.', true); loadPqc(); })
+      .catch(function(err){ flash(err.message, false); });
+  });
+  $('pqc-keys-body').addEventListener('click', function(e){
+    var kem = e.target.closest('button[data-pqc-kem]');
+    if (kem) {
+      api('/api/pqc/kem/demonstrate', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ key_id: Number(kem.getAttribute('data-pqc-kem')) })
+      }).then(function(r){
+        $('pqc-demo-out').innerHTML = '<code>ML-KEM-768</code> shared_secret_match=<b>' + r.shared_secret_match + '</b> (ct=' + r.ciphertext_bytes + 'B, sha256=' + esc(r.shared_secret_sha256.slice(0,16)) + '…)';
+      }).catch(function(err){ flash(err.message, false); });
+      return;
+    }
+    var dsa = e.target.closest('button[data-pqc-dsa]');
+    if (dsa) {
+      var kid = Number(dsa.getAttribute('data-pqc-dsa'));
+      var msg = 'VIGIL PQC evidence attestation @ ' + new Date().toISOString();
+      api('/api/pqc/dsa/sign', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ key_id: kid, message: msg })
+      }).then(function(s){
+        return api('/api/pqc/dsa/verify', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ key_id: kid, message: msg, signature_b64: s.signature_b64 })
+        });
+      }).then(function(v){
+        $('pqc-demo-out').innerHTML = '<code>ML-DSA-65</code> sign &amp; verify valid=<b>' + v.valid + '</b>';
+      }).catch(function(err){ flash(err.message, false); });
+    }
   });
 
   $('logout-btn').addEventListener('click', function(){

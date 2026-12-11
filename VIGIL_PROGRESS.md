@@ -245,15 +245,23 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
     - Implemented RansomGuard burst detector (`app/modules/ransomguard/detector.py`) with noise filtering and analyst-approved containment workflow (`/api/ransomguard/status`, `/api/ransomguard/containment`, `/api/ransomguard/containment/{id}/decide`), integrated with the existing insider-threat scoring pipeline via `POST /api/agent/events`.
     - Built Python stdlib macOS endpoint agent under `agent/vigil_agent/` (`config.py`, `queue.py` SQLite offline queue, `monitor.py` low-resource snapshot diffing, `client.py`, `runner.py`, and `agent/README.md` install/run/manual-test guide).
     - Added `backend/tests/test_agent_ransomguard.py`; full backend test suite: `36 passed, 1 warning in 4.39s`.
-  - **P1.8 — Incident Management, Threat Correlation and Investigation Workflow** *(Completed)*
+  - **P1.8 — Incident Management, Threat Correlation and Investigation Workflow** *(Completed, commit `fa79730`)*
     - Added `Incident`, `IncidentAlert`, `InvestigationNote` models and `ContainmentAction.incident_id` + Alembic migration `0004_incidents_and_correlation.py`; applied to Neon `neondb` (`0004_incidents_correlation (head)`, `0` historical rows).
     - Implemented deterministic, explainable threat correlation engine (`app/modules/incidents/correlator.py`) clustering open/escalated alerts within a 3-day window by shared monitored subject, shared device, and shared indicators, preserving `Event.origin` (`endpoint_agent` vs `simulated`) and preventing duplicate incidents via `correlation_key`.
     - Implemented full incident lifecycle, search/filtering/sorting/pagination, chronological investigation timeline, investigation notes, manual alert link/unlink, and containment integration (`app/modules/incidents/router.py`), enforcing `security_analyst`/`administrator` RBAC (`403` for `employee`) and session-derived audit actors.
     - Extended `site/dashboard.html` with Incident & Correlation list, filters, detail timeline, assignment/status/severity controls, investigation notes, and containment decision actions.
     - Added `backend/tests/test_incidents_correlation.py`; full backend test suite: `39 passed, 1 warning in 5.04s`.
+  - **P1.9 — AI Security Copilot, RAG and Post-Quantum Cryptography** *(Completed)*
+    - Installed `openai==1.58.1`, `pypdf==5.1.0`, `kyber-py==1.2.0`, `dilithium-py==1.5.1`, and `python-multipart==0.0.19` in `backend/venv/` and updated `backend/requirements.txt`.
+    - Added `KnowledgeDocument`, `KnowledgeChunk`, `AIInvestigation`, `PQCKey`, and `PQCOperation` models + Alembic migration `0005_rag_copilot_and_pqc.py`; applied to Neon `neondb` (`0005_rag_copilot_pqc (head)`, `0` historical rows).
+    - Implemented local-embedding RAG (`app/modules/knowledge/rag.py`, `router.py`) using `HashingVectorizer` (256-dim L2-normalized) + `numpy` cosine similarity over `.txt`/`.md`/`.pdf` documents (with page numbers, 5 MB limit, path-traversal sanitization, re-indexing, deletion) and RBAC-gated operational VIGIL context, with prompt-injection neutralization.
+    - Implemented AI Security Copilot (`app/modules/copilot/service.py`, `router.py`) with configurable `OPENAI_MODEL` (default `gpt-4o-mini`), `OPENAI_MAX_INPUT_CHARS=6000`, `OPENAI_MAX_OUTPUT_TOKENS=600`, `OPENAI_TIMEOUT_SECONDS=20.0`, `max_retries=0`, request-hash caching, and graceful `unavailable`/`quota_exhausted` handling.
+    - Implemented PQC demonstration module (`app/modules/pqc/service.py`, `router.py`) using `kyber_py.ml_kem.ML_KEM_768` (FIPS 203) and `dilithium_py.ml_dsa.ML_DSA_65` (FIPS 204), storing private keys server-side only and never returning them in API responses.
+    - Extended `site/dashboard.html` with Incident AI Copilot panel, Knowledge Base upload/delete table, and PQC demonstration controls.
+    - Added `backend/tests/test_ai_rag_pqc.py` (with mocked OpenAI client, zero live API expenditure); full backend test suite: `42 passed, 1 warning in 6.21s`.
 - **Pending Tasks:**
   - Execute approved legacy data import (`backend/scripts/migrate_legacy.py`) into live Neon `neondb` when authorized.
-  - Implement OpenAI-assisted investigation, RAG with local embeddings, ML-KEM/ML-DSA PQC layer, and React + TypeScript + Tailwind CSS Command Center.
+  - Implement React + TypeScript + Tailwind CSS Enterprise Security Command Center.
 
 ---
 

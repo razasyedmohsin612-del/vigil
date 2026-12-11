@@ -41,6 +41,13 @@ SESSION_COOKIE_NAME = "vigil_session"
 SESSION_TTL_MINUTES = int(os.getenv("VIGIL_SESSION_TTL_MINUTES", "480"))
 COOKIE_SECURE = os.getenv("VIGIL_COOKIE_SECURE", "false").lower() in {"1", "true", "yes"}
 
+# OpenAI Copilot (optional; core detection never depends on OpenAI)
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
+OPENAI_MAX_INPUT_CHARS = int(os.getenv("OPENAI_MAX_INPUT_CHARS", "6000"))
+OPENAI_MAX_OUTPUT_TOKENS = int(os.getenv("OPENAI_MAX_OUTPUT_TOKENS", "600"))
+OPENAI_TIMEOUT_SECONDS = float(os.getenv("OPENAI_TIMEOUT_SECONDS", "20.0"))
+
 EVENTS_CSV = DATA_DIR / "vigil_events.csv"
 LABELS_CSV = DATA_DIR / "vigil_labels.csv"                # evaluation only
 MODEL_PATH = MODEL_DIR / "isolation_forest.joblib"
