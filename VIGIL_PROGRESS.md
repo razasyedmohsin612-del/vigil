@@ -134,10 +134,13 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
 
 ## 7. Current Known Security Issues
 
-1. **Fail-open Admin Authentication:** In `backend/app/config.py` and `backend/app/main.py`, `VIGIL_ADMIN_KEY` defaults to `""`. When unset, `require_admin` permits unauthenticated access to admin endpoints (`/api/events`, `/api/alerts/{id}/review`, `/api/audit`, `/api/export/alerts`, `GET /api/contact`) as `"anonymous"`.
-2. **Client-Supplied Analyst Identity:** `POST /api/alerts/{alert_id}/review` trusts `body.analyst` directly (`a.reviewed_by = body.analyst` and `_audit(db, body.analyst, ...)`), allowing identity spoofing in alerts and audit logs.
-3. **No User Accounts / RBAC / Session Auth:** Uses a single shared static header (`X-Admin-Key`) with no user management, roles, or JWT/session tokens.
-4. **Unauthenticated Read Endpoints:** `/api/stats`, `/api/user-days`, `/api/alerts`, `/api/alerts/{id}`, and `/api/evaluation` require no authentication and expose user IDs, departments, roles, risk scores, and alert reasons.
+*All four baseline security gaps from P1.1 have been resolved in P1.6:*
+1. ~~Fail-open Admin Authentication~~ — **Resolved (P1.6):** Replaced `X-Admin-Key` with fail-closed HTTP-only session cookie authentication (`vigil_session`) backed by `user_sessions`.
+2. ~~Client-Supplied Analyst Identity~~ — **Resolved (P1.6):** `POST /api/alerts/{alert_id}/review` ignores any `body.analyst` field and derives `reviewed_by` and `AuditLog.actor` strictly from the authenticated session (`current_user.email`).
+3. ~~No User Accounts / RBAC / Session Auth~~ — **Resolved (P1.6):** Implemented Argon2id password hashing (`argon2-cffi==23.1.0`), `users` + `user_sessions` tables, admin-controlled provisioning, session expiry/revocation, and 3-role RBAC (`administrator`, `security_analyst`, `employee`).
+4. ~~Unauthenticated Read Endpoints~~ — **Resolved (P1.6):** `/api/stats`, `/api/user-days`, `/api/alerts`, `/api/alerts/{id}`, `/api/audit`, `/api/export/alerts`, `/api/evaluation`, `/api/users`, `/api/organization`, `/api/devices`, `/api/employee/me`, and `GET /api/contact` now enforce authentication and role checks.
+
+*Remaining operational note:* Set `VIGIL_COOKIE_SECURE=true` in production HTTPS deployments (defaults to `false` for local HTTP development).
 
 ---
 
@@ -158,7 +161,7 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
   - `DATABASE_URL` stored securely in gitignored `backend/.env` (`.env.example` restored to placeholder) and loaded via `python-dotenv` (`override=False`) in `app/core/config.py`.
   - Live Server: `PostgreSQL 18.7 (1a43115) on aarch64-unknown-linux-gnu` (`neondb`, schema `public`).
   - Initial inspection confirmed `neondb` was completely empty (`Tables: []`, no `alembic_version`).
-  - Applied `venv/bin/alembic upgrade head` -> `0001_baseline (head)`; all 10 tables + `alembic_version` created in `public` with `0` legacy rows imported.
+  - Applied `venv/bin/alembic upgrade head` -> `0002_auth_sessions (head)` (`0001_baseline` + `0002_auth_sessions`); all 11 domain/legacy tables + `alembic_version` exist in `public` with `0` rows imported.
 - **Data Migration Pending Approval:** Historical SQLite records (`11,732` events, `880` user-days, `24` alerts, `4` audit logs, `2` contact messages) remain preserved in `backend/vigil.db` and have **not** been imported into `neondb` yet (awaiting explicit import approval).
 
 ### Legacy-to-New Migration Mapping (`backend/scripts/migrate_legacy.py`)
@@ -229,9 +232,15 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
     - Inspected `neondb` (`public` empty, `0` tables), applied `alembic upgrade head` -> `0001_baseline (head)`, and verified all 10 tables exist with `0` rows.
     - Executed isolated PostgreSQL rehearsal on temporary `vigil_rehearsal_tmp` DB (Run 1 + Run 2 idempotency, sequence sync `events_id_seq=11732`, `0` FK orphans) and dropped `vigil_rehearsal_tmp`.
     - Final verification: `25 passed, 1 warning in 2.04s` via `pytest`, `app.main:app` import OK, `backend/vigil.db` + `backups/vigil_baseline_2026-12-11.db` intact, and Git history/remotes confirmed free of committed real credentials.
+  - **P1.6 — Complete Authentication and RBAC Implementation** *(Completed)*
+    - Installed `argon2-cffi==23.1.0` in `backend/venv/` and updated `backend/requirements.txt`.
+    - Added `UserSession` model and `User.subject_id` in `app/models/user.py` + Alembic migration `0002_auth_sessions_and_rbac.py`; applied to Neon `neondb` (`0002_auth_sessions (head)`, `0` rows).
+    - Implemented Argon2id password hashing, HTTP-only session cookies (`vigil_session`), session expiry & revocation, session-fixation protection, and 3-role RBAC (`administrator`, `security_analyst`, `employee`) in `app/core/security.py`, `app/modules/auth/router.py`, and `app/modules/users/router.py`.
+    - Protected all sensitive APIs (fail-closed `401`/`403`) and derived `reviewed_by` and `AuditLog.actor` strictly from authenticated sessions; added `create-admin` CLI command in `app/cli.py`.
+    - Built `site/login.html` and updated `site/dashboard.html` with authenticated route protection, logout/expiry handling, and role-aware views.
+    - Updated `test_api.py` and added `test_auth_rbac.py`; full backend test suite: `32 passed, 1 warning in 3.46s`.
 - **Pending Tasks:**
   - Execute approved legacy data import (`backend/scripts/migrate_legacy.py`) into live Neon `neondb` when authorized.
-  - Implement authentication, password hashing, JWT/session management, RBAC enforcement, and backend-derived analyst identity.
   - Implement macOS endpoint agent, RansomGuard, OpenAI-assisted investigation, RAG with local embeddings, ML-KEM/ML-DSA PQC layer, and React + TypeScript + Tailwind CSS Command Center.
 
 ---
@@ -241,7 +250,7 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
 - **Local-only Git repository:** Git is initialized locally with no remote configured yet; off-machine backups are recommended once a remote is set up.
 - **Large embedded video in `site/index.html`:** `site/index.html` is ~9.79 MB due to an embedded base64 MP4 video; must be preserved carefully during future frontend work.
 - **Synthetic evaluation optimism:** As documented in `README.md` and `evaluation.json`, current ML/rule metrics reflect synthetic data and must not be treated as real-world detection accuracy.
-- **Baseline security gaps:** Fail-open `VIGIL_ADMIN_KEY`, client-supplied analyst identity, and unauthenticated read endpoints remain until the authentication/RBAC milestone.
+- **Initial Admin Bootstrap:** On a fresh Neon database, run `python -m app.cli create-admin --email ... --name ...` before signing in to `login.html` / `dashboard.html`.
 
 ---
 

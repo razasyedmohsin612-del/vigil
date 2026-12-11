@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.api.router import api_router
-from app.core.config import ADMIN_KEY, SITE_DIR
+from app.core.config import SITE_DIR
 from app.core.database import init_db
 
 log = logging.getLogger("vigil")
@@ -17,8 +17,6 @@ log = logging.getLogger("vigil")
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    if not ADMIN_KEY:
-        log.warning("VIGIL_ADMIN_KEY is not set: admin endpoints are open. Set it before deploying.")
     yield
 
 

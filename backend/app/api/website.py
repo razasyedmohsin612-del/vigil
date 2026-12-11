@@ -8,8 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import require_admin
-from app.models import ContactMessage
+from app.core.security import require_roles
+from app.models import ContactMessage, User
 from app.schemas import ContactIn
 
 router = APIRouter(tags=["website"])
@@ -36,7 +36,10 @@ def contact(body: ContactIn, db: Session = Depends(get_db)) -> dict:
 
 
 @router.get("/api/contact")
-def list_contact(db: Session = Depends(get_db), _: str = Depends(require_admin)) -> list[dict]:
+def list_contact(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles("administrator")),
+) -> list[dict]:
     rows = db.scalars(select(ContactMessage).order_by(ContactMessage.id.desc()).limit(200))
     return [
         {

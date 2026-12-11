@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VIGIL Sign In</title>
+<link rel="icon" href="assets/vigil-logo.png">
+<style>
+:root{--bg:#f5f8fc;--surface:#fff;--text:#0b1b33;--muted:#53627a;--line:#dbe4ef;--navy:#071a33;--accent:#14b8c4;--accent2:#2563eb;--danger:#b42318;--ok:#067647}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0b0a26;--surface:#15133d;--text:#ecebff;--muted:#a9a7d2;--line:#2a2766;--navy:#0c0b2a}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--navy);color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;color:#fff;text-decoration:none}
+.brand img{width:36px;height:36px;border-radius:8px;object-fit:contain;background:#0b1b33}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:28px;box-shadow:0 12px 32px rgba(7,26,51,.08)}
+h1{margin:0 0 6px;font-size:22px}
+p.sub{margin:0 0 20px;color:var(--muted);font-size:14px}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}
+input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+button{width:100%;margin-top:20px;padding:11px 14px;border-radius:8px;border:0;background:var(--accent2);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed}
+.err{margin-top:14px;padding:10px 12px;border-radius:8px;background:#fde8e6;color:var(--danger);font-size:13px;display:none}
+.info{margin-top:14px;padding:10px 12px;border-radius:8px;background:#e6f4f5;color:#0e7c86;font-size:13px;display:none}
+.back{display:inline-block;margin-top:16px;color:var(--muted);font-size:13px;text-decoration:none}
+.back:hover{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/"><img src="assets/vigil-logo.png" alt="VIGIL logo">VIGIL</a>
+  <a href="/" style="color:#fff;text-decoration:none;font-size:14px;opacity:.85">Public site</a>
+</header>
+<main>
+  <div class="card">
+    <h1>Sign in to VIGIL</h1>
+    <p class="sub">Enterprise Threat Defense Command Center</p>
+    <div id="info" class="info" role="status"></div>
+    <form id="login-form">
+      <label for="email">Work email</label>
+      <input id="email" type="email" autocomplete="username" required placeholder="analyst@company.com">
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required placeholder="Enter password">
+      <button id="submit-btn" type="submit">Sign in</button>
+      <div id="err" class="err" role="alert"></div>
+    </form>
+    <a class="back" href="/">← Back to VIGIL home</a>
+  </div>
+</main>
+<script>
+(function(){
+  var params = new URLSearchParams(window.location.search);
+  var info = document.getElementById('info');
+  if (params.get('reason') === 'session_expired') {
+    info.textContent = 'Your session has expired or is invalid. Please sign in again.';
+    info.style.display = 'block';
+  } else if (params.get('reason') === 'logged_out') {
+    info.textContent = 'You have been signed out.';
+    info.style.display = 'block';
+  }
+
+  // If already authenticated, proceed directly to dashboard.
+  fetch('/api/auth/me', { credentials: 'same-origin' }).then(function(r){
+    if (r.ok) window.location.replace('/dashboard.html');
+  }).catch(function(){});
+
+  var form = document.getElementById('login-form');
+  var errBox = document.getElementById('err');
+  var btn = document.getElementById('submit-btn');
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    errBox.style.display = 'none';
+    btn.disabled = true;
+    fetch('/api/auth/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value
+      })
+    }).then(function(r){
+      if (!r.ok) {
+        return r.json().catch(function(){ return {}; }).then(function(d){
+          throw new Error(d.detail || 'Sign in failed');
+        });
+      }
+      return r.json();
+    }).then(function(){
+      window.location.replace('/dashboard.html');
+    }).catch(function(err){
+      errBox.textContent = err.message;
+      errBox.style.display = 'block';
+      btn.disabled = false;
+    });
+  });
+})();
+</script>
+</body>
+</html>

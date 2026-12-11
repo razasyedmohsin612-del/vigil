@@ -9,7 +9,7 @@ from app.models.device import Device, EndpointAgent
 from app.models.event import Event
 from app.models.organization import Organization, _utc_now
 from app.models.subject import Subject
-from app.models.user import User
+from app.models.user import User, UserSession
 
 _now = _utc_now
 
@@ -24,5 +24,6 @@ __all__ = [
     "Subject",
     "User",
     "UserDay",
+    "UserSession",
     "_now",
 ]

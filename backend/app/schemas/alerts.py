@@ -8,5 +8,6 @@ from pydantic import BaseModel, Field
 
 class ReviewIn(BaseModel):
     decision: Literal["approved", "dismissed", "escalated"]
-    analyst: str = Field(min_length=1, max_length=80)
+    # Optional legacy field; ignored on the backend where actor is derived from session.
+    analyst: str | None = Field(default=None, max_length=80)
     notes: str = Field(default="", max_length=1000)

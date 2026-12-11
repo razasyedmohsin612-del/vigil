@@ -37,6 +37,9 @@ DATABASE_URL = resolve_database_url()
 DB_URL = DATABASE_URL  # Backward-compatible alias
 
 ADMIN_KEY = os.getenv("VIGIL_ADMIN_KEY", "")              # empty = open (dev only)
+SESSION_COOKIE_NAME = "vigil_session"
+SESSION_TTL_MINUTES = int(os.getenv("VIGIL_SESSION_TTL_MINUTES", "480"))
+COOKIE_SECURE = os.getenv("VIGIL_COOKIE_SECURE", "false").lower() in {"1", "true", "yes"}
 
 EVENTS_CSV = DATA_DIR / "vigil_events.csv"
 LABELS_CSV = DATA_DIR / "vigil_labels.csv"                # evaluation only

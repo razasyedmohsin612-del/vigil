@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import EVALUATION_PATH
 from app.core.database import get_db
-from app.core.security import require_admin
-from app.models import Alert, AuditLog, UserDay
+from app.core.security import require_roles
+from app.models import Alert, AuditLog, User, UserDay
 from app.modules.insider_threat import pipeline
 from app.schemas import EventsIn, ReviewIn
 
@@ -65,11 +65,11 @@ def _day_out(u: UserDay) -> dict:
 def post_events(
     body: EventsIn,
     db: Session = Depends(get_db),
-    actor: str = Depends(require_admin),
+    admin: User = Depends(require_roles("administrator")),
 ) -> dict:
     users = pipeline.insert_events(db, body.events)
     summary = pipeline.rescore(db, user_ids=users)
-    _audit(db, actor, "events_ingested", detail=f"{len(body.events)} events, {len(users)} users")
+    _audit(db, admin.email, "events_ingested", detail=f"{len(body.events)} events, {len(users)} users")
     db.commit()
     return {"ingested": len(body.events), **summary}
 
@@ -80,6 +80,7 @@ def list_user_days(
     min_risk: float = Query(0, ge=0, le=100),
     limit: int = Query(100, ge=1, le=1000),
     db: Session = Depends(get_db),
+    _: User = Depends(require_roles("security_analyst", "administrator")),
 ) -> list[dict]:
     stmt = select(UserDay).where(UserDay.risk_score >= min_risk)
     if user_id:
@@ -94,6 +95,7 @@ def list_alerts(
     severity: str | None = Query(None, pattern="^(low|medium|high|critical)$"),
     limit: int = Query(100, ge=1, le=1000),
     db: Session = Depends(get_db),
+    _: User = Depends(require_roles("security_analyst", "administrator")),
 ) -> list[dict]:
     stmt = select(Alert)
     if status_:
@@ -105,7 +107,11 @@ def list_alerts(
 
 
 @router.get("/api/alerts/{alert_id}", tags=["alerts"])
-def get_alert(alert_id: int, db: Session = Depends(get_db)) -> dict:
+def get_alert(
+    alert_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles("security_analyst", "administrator")),
+) -> dict:
     a = db.get(Alert, alert_id)
     if a is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Alert not found")
@@ -117,19 +123,20 @@ def review_alert(
     alert_id: int,
     body: ReviewIn,
     db: Session = Depends(get_db),
-    actor: str = Depends(require_admin),
+    analyst: User = Depends(require_roles("security_analyst", "administrator")),
 ) -> dict:
     a = db.get(Alert, alert_id)
     if a is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Alert not found")
     previous = a.status
     a.status = body.decision
-    a.reviewed_by = body.analyst
+    # Derive analyst identity strictly from the verified backend session, never body.analyst.
+    a.reviewed_by = analyst.email
     a.review_notes = body.notes
     a.reviewed_at = _utc_now()
     _audit(
         db,
-        body.analyst,
+        analyst.email,
         "alert_reviewed",
         target=f"alert:{a.id}",
         detail=json.dumps({"from": previous, "to": body.decision, "notes": body.notes}),
@@ -142,7 +149,7 @@ def review_alert(
 def audit_log(
     limit: int = Query(100, ge=1, le=1000),
     db: Session = Depends(get_db),
-    _: str = Depends(require_admin),
+    _: User = Depends(require_roles("security_analyst", "administrator")),
 ) -> list[dict]:
     rows = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(limit))
     return [
@@ -155,7 +162,7 @@ def audit_log(
 def export_alerts(
     format: str = Query("csv", pattern="^(csv|json)$"),
     db: Session = Depends(get_db),
-    _: str = Depends(require_admin),
+    _: User = Depends(require_roles("security_analyst", "administrator")),
 ) -> Response:
     rows = [_alert_out(a) for a in db.scalars(select(Alert).order_by(Alert.id))]
     if format == "json":
@@ -177,7 +184,7 @@ def export_alerts(
 
 
 @router.get("/api/evaluation", tags=["model"])
-def evaluation() -> dict:
+def evaluation(_: User = Depends(require_roles("security_analyst", "administrator"))) -> dict:
     if not EVALUATION_PATH.exists():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No evaluation yet. Run: python -m app.cli init-demo")
     return json.loads(EVALUATION_PATH.read_text())

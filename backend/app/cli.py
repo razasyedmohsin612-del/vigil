@@ -59,11 +59,61 @@ def evaluate() -> None:
         db.close()
 
 
+def create_admin(email: str, full_name: str, password: str | None = None) -> None:
+    """Provision the initial administrator account securely."""
+    import getpass
+    from sqlalchemy import select
+    from app.core.security import hash_password
+    from app.models import Organization, User
+
+    pwd = password or getpass.getpass("Administrator password (min 12 chars): ")
+    if len(pwd) < 12:
+        raise SystemExit("Error: password must be at least 12 characters.")
+
+    db = SessionLocal()
+    try:
+        org = db.scalar(select(Organization).where(Organization.slug == "default"))
+        if org is None:
+            org = Organization(name="VIGIL Enterprise", slug="default")
+            db.add(org)
+            db.flush()
+
+        norm_email = email.strip().lower()
+        existing = db.scalar(select(User).where(User.email == norm_email))
+        if existing is not None:
+            raise SystemExit(f"Error: user {norm_email} already exists.")
+
+        admin = User(
+            organization_id=org.id,
+            email=norm_email,
+            full_name=full_name.strip(),
+            password_hash=hash_password(pwd),
+            role="administrator",
+            is_active=True,
+        )
+        db.add(admin)
+        db.commit()
+        print(f"Created administrator account: {admin.email} (org={org.slug})")
+    finally:
+        db.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="vigil")
-    parser.add_argument("command", choices=["init-demo", "evaluate"])
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("init-demo")
+    sub.add_parser("evaluate")
+    ca = sub.add_parser("create-admin")
+    ca.add_argument("--email", required=True)
+    ca.add_argument("--name", required=True)
+
     args = parser.parse_args()
-    {"init-demo": init_demo, "evaluate": evaluate}[args.command]()
+    if args.command == "init-demo":
+        init_demo()
+    elif args.command == "evaluate":
+        evaluate()
+    elif args.command == "create-admin":
+        create_admin(args.email, args.name)
 
 
 if __name__ == "__main__":

@@ -3,14 +3,37 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from app.db import Base, engine
+from app.core.security import hash_password
+from app.db import Base, SessionLocal, engine
 from app.main import app
+from app.models import Organization, User
 
 
 @pytest.fixture(scope="module")
 def client():
     Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        org = Organization(name="VIGIL Test Org", slug="test-org")
+        db.add(org)
+        db.flush()
+        admin = User(
+            organization_id=org.id,
+            email="admin@example.com",
+            full_name="Test Admin",
+            password_hash=hash_password("AdminPass123456!"),
+            role="administrator",
+            is_active=True,
+        )
+        db.add(admin)
+        db.commit()
+    finally:
+        db.close()
+
     with TestClient(app) as c:
+        r = c.post("/api/auth/login", json={"email": "admin@example.com", "password": "AdminPass123456!"})
+        assert r.status_code == 200, r.text
         yield c
 
 
@@ -67,11 +90,12 @@ def test_review_is_recorded_and_audited(client):
     alerts = client.get("/api/alerts").json()
     alert_id = alerts[0]["id"]
     r = client.post(f"/api/alerts/{alert_id}/review",
-                    json={"decision": "escalated", "analyst": "Maryiam Shahid", "notes": "Call HR"})
+                    json={"decision": "escalated", "analyst": "Spoofed Name", "notes": "Call HR"})
     assert r.status_code == 200
     assert r.json()["status"] == "escalated"
+    assert r.json()["reviewed_by"] == "admin@example.com"
     log = client.get("/api/audit").json()
-    assert any(entry["action"] == "alert_reviewed" for entry in log)
+    assert any(entry["action"] == "alert_reviewed" and entry["actor"] == "admin@example.com" for entry in log)
 
 
 def test_reviewed_alert_keeps_decision_on_rescore(client):
