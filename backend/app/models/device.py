@@ -1,9 +1,9 @@
-"""Monitored Device and macOS EndpointAgent domain models."""
+"""Monitored Device, macOS EndpointAgent, ProtectedFolder, and ContainmentAction models."""
 from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -35,3 +35,33 @@ class EndpointAgent(Base):
     status: Mapped[str] = mapped_column(String(32), default="registered", index=True)
     last_seen_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_utc_now)
+
+
+class ProtectedFolder(Base):
+    """Administrator-configured folder monitored by macOS endpoint agents."""
+    __tablename__ = "protected_folders"
+    __table_args__ = (UniqueConstraint("device_id", "path", name="uq_protected_folder_device_path"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), index=True)
+    device_id: Mapped[int | None] = mapped_column(ForeignKey("devices.id"), nullable=True, index=True)
+    path: Mapped[str] = mapped_column(String(512), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    created_by: Mapped[str] = mapped_column(String(254), default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_utc_now)
+
+
+class ContainmentAction(Base):
+    """Analyst-approved containment action (never automatically deletes files or kills processes)."""
+    __tablename__ = "containment_actions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(ForeignKey("alerts.id"), index=True)
+    device_id: Mapped[int | None] = mapped_column(ForeignKey("devices.id"), nullable=True, index=True)
+    action_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="pending_approval", index=True)
+    requested_by: Mapped[str] = mapped_column(String(254), nullable=False)
+    decided_by: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_utc_now)
+    decided_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)

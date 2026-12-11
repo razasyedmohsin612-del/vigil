@@ -21,21 +21,48 @@ def _naive_utc(ts: dt.datetime) -> dt.datetime:
     return ts
 
 
-def insert_events(db: Session, events: list[EventIn]) -> set[str]:
-    db.execute(
-        Event.__table__.insert(),
-        [
+def insert_events(db: Session, events: list[EventIn], *, origin_override: str | None = None) -> tuple[set[str], int, int]:
+    """Insert events idempotently (skipping duplicate external_event_id).
+
+    Returns (affected_user_ids, inserted_count, duplicates_skipped).
+    """
+    ext_ids = [e.external_event_id for e in events if e.external_event_id]
+    existing_ext: set[str] = set()
+    if ext_ids:
+        existing_ext = set(
+            db.scalars(select(Event.external_event_id).where(Event.external_event_id.in_(ext_ids)))
+        )
+
+    to_insert = []
+    seen_batch: set[str] = set()
+    skipped = 0
+    for e in events:
+        if e.external_event_id:
+            if e.external_event_id in existing_ext or e.external_event_id in seen_batch:
+                skipped += 1
+                continue
+            seen_batch.add(e.external_event_id)
+        to_insert.append(
             {
-                "timestamp": _naive_utc(e.timestamp), "user_id": e.user_id,
-                "department": e.department, "role": e.role, "event_type": e.event_type,
-                "device_id": e.device_id, "resource": e.resource, "sensitivity": e.sensitivity,
-                "size_mb": e.size_mb, "file_ext": e.file_ext,
+                "timestamp": _naive_utc(e.timestamp),
+                "user_id": e.user_id,
+                "department": e.department,
+                "role": e.role,
+                "event_type": e.event_type,
+                "device_id": e.device_id,
+                "resource": e.resource,
+                "sensitivity": e.sensitivity,
+                "size_mb": e.size_mb,
+                "file_ext": e.file_ext,
+                "origin": origin_override or e.origin,
+                "external_event_id": e.external_event_id,
             }
-            for e in events
-        ],
-    )
-    db.commit()
-    return {e.user_id for e in events}
+        )
+
+    if to_insert:
+        db.execute(Event.__table__.insert(), to_insert)
+        db.commit()
+    return {row["user_id"] for row in to_insert}, len(to_insert), skipped
 
 
 def load_events(db: Session, user_ids: set[str] | None = None) -> pd.DataFrame:

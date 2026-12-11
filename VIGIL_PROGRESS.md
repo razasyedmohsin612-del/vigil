@@ -232,16 +232,22 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
     - Inspected `neondb` (`public` empty, `0` tables), applied `alembic upgrade head` -> `0001_baseline (head)`, and verified all 10 tables exist with `0` rows.
     - Executed isolated PostgreSQL rehearsal on temporary `vigil_rehearsal_tmp` DB (Run 1 + Run 2 idempotency, sequence sync `events_id_seq=11732`, `0` FK orphans) and dropped `vigil_rehearsal_tmp`.
     - Final verification: `25 passed, 1 warning in 2.04s` via `pytest`, `app.main:app` import OK, `backend/vigil.db` + `backups/vigil_baseline_2026-12-11.db` intact, and Git history/remotes confirmed free of committed real credentials.
-  - **P1.6 — Complete Authentication and RBAC Implementation** *(Completed)*
+  - **P1.6 — Complete Authentication and RBAC Implementation** *(Completed, commit `c8c65d3`)*
     - Installed `argon2-cffi==23.1.0` in `backend/venv/` and updated `backend/requirements.txt`.
     - Added `UserSession` model and `User.subject_id` in `app/models/user.py` + Alembic migration `0002_auth_sessions_and_rbac.py`; applied to Neon `neondb` (`0002_auth_sessions (head)`, `0` rows).
     - Implemented Argon2id password hashing, HTTP-only session cookies (`vigil_session`), session expiry & revocation, session-fixation protection, and 3-role RBAC (`administrator`, `security_analyst`, `employee`) in `app/core/security.py`, `app/modules/auth/router.py`, and `app/modules/users/router.py`.
     - Protected all sensitive APIs (fail-closed `401`/`403`) and derived `reviewed_by` and `AuditLog.actor` strictly from authenticated sessions; added `create-admin` CLI command in `app/cli.py`.
     - Built `site/login.html` and updated `site/dashboard.html` with authenticated route protection, logout/expiry handling, and role-aware views.
     - Updated `test_api.py` and added `test_auth_rbac.py`; full backend test suite: `32 passed, 1 warning in 3.46s`.
+  - **P1.7 — Endpoint Agent, RansomGuard and Insider Threat Integration** *(Completed)*
+    - Added `Event.origin` (`simulated` vs `endpoint_agent`), `Event.external_event_id` (deduplication), `ProtectedFolder`, and `ContainmentAction` models + Alembic migration `0003_endpoint_agent_and_ransomguard.py`; applied to Neon `neondb` (`0003_endpoint_ransomguard (head)`, `0` rows).
+    - Implemented per-device agent authentication (`require_agent`), admin agent registration (`POST /api/agents/register`), agent health (`GET /api/agents`), protected folder CRUD (`GET/POST/DELETE /api/protected-folders`), and agent sync/heartbeat (`GET /api/agent/config`, `POST /api/agent/heartbeat`).
+    - Implemented RansomGuard burst detector (`app/modules/ransomguard/detector.py`) with noise filtering and analyst-approved containment workflow (`/api/ransomguard/status`, `/api/ransomguard/containment`, `/api/ransomguard/containment/{id}/decide`), integrated with the existing insider-threat scoring pipeline via `POST /api/agent/events`.
+    - Built Python stdlib macOS endpoint agent under `agent/vigil_agent/` (`config.py`, `queue.py` SQLite offline queue, `monitor.py` low-resource snapshot diffing, `client.py`, `runner.py`, and `agent/README.md` install/run/manual-test guide).
+    - Added `backend/tests/test_agent_ransomguard.py`; full backend test suite: `36 passed, 1 warning in 4.39s`.
 - **Pending Tasks:**
   - Execute approved legacy data import (`backend/scripts/migrate_legacy.py`) into live Neon `neondb` when authorized.
-  - Implement macOS endpoint agent, RansomGuard, OpenAI-assisted investigation, RAG with local embeddings, ML-KEM/ML-DSA PQC layer, and React + TypeScript + Tailwind CSS Command Center.
+  - Implement OpenAI-assisted investigation, RAG with local embeddings, ML-KEM/ML-DSA PQC layer, and React + TypeScript + Tailwind CSS Command Center.
 
 ---
 

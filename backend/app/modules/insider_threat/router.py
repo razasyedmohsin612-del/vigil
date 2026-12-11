@@ -67,11 +67,11 @@ def post_events(
     db: Session = Depends(get_db),
     admin: User = Depends(require_roles("administrator")),
 ) -> dict:
-    users = pipeline.insert_events(db, body.events)
+    users, inserted, _ = pipeline.insert_events(db, body.events)
     summary = pipeline.rescore(db, user_ids=users)
-    _audit(db, admin.email, "events_ingested", detail=f"{len(body.events)} events, {len(users)} users")
+    _audit(db, admin.email, "events_ingested", detail=f"{inserted} events, {len(users)} users")
     db.commit()
-    return {"ingested": len(body.events), **summary}
+    return {"ingested": inserted, **summary}
 
 
 @router.get("/api/user-days", tags=["pipeline"])

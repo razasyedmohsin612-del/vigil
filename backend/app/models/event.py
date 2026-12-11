@@ -1,11 +1,4 @@
-"""Security Event domain model.
-
-Preserves the existing `events` table schema for backward compatibility with
-historical SQLite records and the insider-threat pipeline.
-
-Future migrations will add explicit provenance (`origin`: `simulated` vs
-`endpoint_agent`) and idempotency identifiers (`external_event_id`).
-"""
+"""Security Event domain model with explicit origin provenance and idempotency."""
 from __future__ import annotations
 
 import datetime as dt
@@ -32,3 +25,5 @@ class Event(Base):
     sensitivity: Mapped[str] = mapped_column(String(16), default="")
     size_mb: Mapped[float] = mapped_column(Float, default=0.0)
     file_ext: Mapped[str] = mapped_column(String(16), default="")
+    origin: Mapped[str] = mapped_column(String(32), default="simulated", index=True)
+    external_event_id: Mapped[str | None] = mapped_column(String(128), nullable=True, unique=True, index=True)

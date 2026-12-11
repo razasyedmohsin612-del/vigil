@@ -5,7 +5,7 @@ and preserves backward-compatible imports such as `from app.models import Alert,
 """
 from app.models.alert import Alert, UserDay
 from app.models.audit import AuditLog, ContactMessage
-from app.models.device import Device, EndpointAgent
+from app.models.device import ContainmentAction, Device, EndpointAgent, ProtectedFolder
 from app.models.event import Event
 from app.models.organization import Organization, _utc_now
 from app.models.subject import Subject
@@ -17,10 +17,12 @@ __all__ = [
     "Alert",
     "AuditLog",
     "ContactMessage",
+    "ContainmentAction",
     "Device",
     "EndpointAgent",
     "Event",
     "Organization",
+    "ProtectedFolder",
     "Subject",
     "User",
     "UserDay",
