@@ -1,9 +1,10 @@
+"""Event ingestion Pydantic schemas."""
 from __future__ import annotations
 
 import datetime as dt
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 
 EventType = Literal[
     "logon", "logoff", "device_connect", "file_access", "download",
@@ -26,17 +27,3 @@ class EventIn(BaseModel):
 
 class EventsIn(BaseModel):
     events: list[EventIn] = Field(min_length=1, max_length=5000)
-
-
-class ReviewIn(BaseModel):
-    decision: Literal["approved", "dismissed", "escalated"]
-    analyst: str = Field(min_length=1, max_length=80)
-    notes: str = Field(default="", max_length=1000)
-
-
-class ContactIn(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
-    email: EmailStr
-    company: str = Field(default="", max_length=120)
-    subject: str = Field(default="", max_length=160)
-    message: str = Field(min_length=10, max_length=2000)

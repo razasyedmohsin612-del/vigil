@@ -38,24 +38,44 @@ VIGIL/
 │   └── assets/
 │       └── vigil-logo.png           # VIGIL logo (~850 KB)
 └── backend/
-    ├── requirements.txt             # Runtime dependencies (FastAPI, SQLAlchemy, scikit-learn, etc.)
+    ├── alembic.ini                  # Alembic migration configuration (added in P1.3)
+    ├── alembic/                     # Alembic environment & versioned migrations (added in P1.3)
+    │   ├── env.py                   # Uses DATABASE_URL/VIGIL_DB_URL + Base.metadata
+    │   ├── script.py.mako
+    │   └── versions/
+    │       └── 0001_baseline_and_platform_foundation.py
+    ├── requirements.txt             # Runtime dependencies (FastAPI, SQLAlchemy, Alembic, scikit-learn, etc.)
     ├── requirements-dev.txt         # Dev dependencies (httpx==0.28.1, pytest==8.3.4)
     ├── vigil.db                     # Existing SQLite database (~2.99 MB, preserved)
     ├── venv/                        # Local Python 3.12.1 virtual environment
     ├── app/
     │   ├── __init__.py
+    │   ├── main.py                  # FastAPI app, lifespan, api_router, StaticFiles mount
     │   ├── cli.py                   # init-demo and evaluate CLI commands
-    │   ├── config.py                # Central configuration & env var overrides
-    │   ├── db.py                    # SQLAlchemy engine & session management
-    │   ├── evaluation.py            # 5-fold stratified CV evaluation
-    │   ├── features.py              # Per-user-day feature extraction & baselines
-    │   ├── main.py                  # FastAPI HTTP API & StaticFiles mount
-    │   ├── ml.py                    # Isolation Forest wrapper
-    │   ├── models.py                # ORM models (Event, UserDay, Alert, AuditLog, ContactMessage)
-    │   ├── pipeline.py              # Event ingestion, rescoring, alert lifecycle
-    │   ├── rules.py                 # Explainable rule engine
-    │   ├── schemas.py               # Pydantic request schemas
-    │   └── scoring.py               # Combined rules + ML 0–100 risk scoring
+    │   ├── core/                    # Centralized config, database engine/session, security boundary
+    │   │   ├── config.py
+    │   │   ├── database.py
+    │   │   └── security.py
+    │   ├── api/                     # Central API router, system & website routes
+    │   │   ├── router.py
+    │   │   ├── system.py
+    │   │   └── website.py
+    │   ├── models/                  # Domain ORM models (legacy + platform foundation)
+    │   │   ├── __init__.py
+    │   │   ├── organization.py
+    │   │   ├── user.py
+    │   │   ├── subject.py
+    │   │   ├── device.py
+    │   │   ├── event.py
+    │   │   ├── alert.py
+    │   │   ├── audit.py
+    │   │   └── incident.py          # Architectural placeholder docstring for future entities
+    │   ├── schemas/                 # Modular Pydantic schemas
+    │   ├── modules/
+    │   │   ├── insider_threat/      # Canonical detection engine (features, rules, ml, scoring, pipeline, evaluation, router)
+    │   │   └── ...                  # Planned domain module boundaries (auth, users, devices, events, ransomguard, incidents, copilot, knowledge, pqc, audit, reports)
+    │   ├── services/                # Shared cross-module service boundary (planned)
+    │   └── [compat wrappers]        # config.py, db.py, features.py, rules.py, ml.py, scoring.py, pipeline.py, evaluation.py
     ├── data/
     │   ├── generate_dataset.py      # Synthetic dataset generator
     │   ├── vigil_events.csv         # Raw synthetic events (~11,732 rows)
@@ -121,12 +141,31 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
 
 ---
 
-## 8. Migration Requirements
+## 8. Migration Requirements & Database/Security Design Rules
 
-- Introduce Alembic for schema versioning and migrations.
-- Migrate schema and existing baseline records from SQLite (`backend/vigil.db`) to Neon PostgreSQL without data loss (`11,732` events, `880` user-days, `24` alerts, `4` audit logs, `2` contact messages).
-- Add source/provenance tagging to distinguish synthetic/simulated events from genuine macOS endpoint agent events.
-- Add authentication, RBAC, and backend-derived analyst identity tables/columns.
+### Migration Architecture & Commands
+- **Alembic Configuration:** `backend/alembic.ini` + `backend/alembic/env.py` bound to `app.core.database.Base.metadata` and `DATABASE_URL` (with `VIGIL_DB_URL` and local SQLite fallback).
+- **Initial Revision (`0001_baseline`):** Distinguishes:
+  - **A. Legacy tables preserved:** `events`, `user_days`, `alerts`, `audit_log`, `contact_messages`.
+  - **B. New platform foundation tables:** `organizations`, `users`, `subjects`, `devices`, `endpoint_agents`.
+  - **C. Future entities (deferred to respective milestones):** `incidents`, `incident_evidence`, `investigation_notes`, `response_actions`, `protected_folders`, `agent_configurations`, `knowledge_documents`, `knowledge_chunks`, `ai_investigations`, `pqc_keys`, `pqc_operations`.
+- **Commands (from `backend/`):**
+  - Generate offline PostgreSQL SQL: `venv/bin/alembic -x url=postgresql://user:pass@localhost/vigil upgrade head --sql`
+  - Apply migrations: `venv/bin/alembic upgrade head`
+  - Roll back one revision: `venv/bin/alembic downgrade -1`
+- **Neon PostgreSQL Status:** Configuration and offline PostgreSQL SQL generation verified; live Neon connectivity verification remains pending until `DATABASE_URL` and PostgreSQL driver (`psycopg2-binary`) are configured in the environment.
+- **Data Migration Pending:** Historical SQLite records (`11,732` events, `880` user-days, `24` alerts, `4` audit logs, `2` contact messages) are preserved in `backend/vigil.db` and have not been migrated yet.
+
+### Database & Security Design Rules
+- Actual login `users` (Administrator, Security Analyst, Employee) and monitored `subjects` (e.g., `U001`) are strictly separate entities.
+- Event origin (`simulated` vs `endpoint_agent`) must be explicit and traceable.
+- Event identifiers must support idempotent ingestion.
+- Agent credentials (`endpoint_agents.api_key_hash`) are per-device and never stored in plaintext.
+- User passwords (`users.password_hash`) must never be stored in plaintext.
+- Audit actors must be derived from authenticated sessions once authentication is implemented in P1.4.
+- Analyst approval is required for containment except for narrowly defined safe automatic responses.
+- Database migrations must be reversible where practical.
+- Existing historical data must never be silently discarded, and production initialization must not reset existing records.
 
 ---
 
@@ -145,8 +184,16 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
     - Installed `backend/requirements-dev.txt` (`httpx==0.28.1`, `pytest==8.3.4`) into `backend/venv/`.
     - Executed full backend test suite (`25 passed, 0 failed, 0 skipped, 1 warning in 2.51s`) with zero source code modifications required.
     - Re-verified `backend/vigil.db`, `backups/vigil_baseline_2026-12-11.db`, datasets, trained model, and `app.main:app` import.
+  - **P1.3 — Modular Monolith and Database Migration Foundation** *(Completed)*
+    - Refactored `backend/app/` into a modular monolith (`core/`, `api/`, `models/`, `schemas/`, `modules/insider_threat/`, `modules/` boundaries, `services/`) while preserving all legacy import paths via compatibility wrappers.
+    - Centralized `DATABASE_URL` / `VIGIL_DB_URL` configuration with PostgreSQL pooling and SQLite fallback, plus `.env.example` with placeholders only.
+    - Added foundational domain models (`Organization`, `User`, `Subject`, `Device`, `EndpointAgent`) alongside preserved legacy models (`Event`, `UserDay`, `Alert`, `AuditLog`, `ContactMessage`).
+    - Installed `alembic==1.14.0`, configured `backend/alembic.ini` and `backend/alembic/env.py`, created reversible baseline revision `0001_baseline`, verified offline PostgreSQL SQL generation and temporary SQLite fixture `upgrade head` / `downgrade base`.
+    - Verified `25 passed, 1 warning in 2.99s` via `pytest`, verified `app.main:app` import, and verified `backend/vigil.db` + `backups/vigil_baseline_2026-12-11.db` remain untouched.
 - **Pending Tasks:**
-  - Design and implement modular monolith backend structure, Alembic + Neon PostgreSQL migration, authentication/RBAC, macOS endpoint agent, RansomGuard, OpenAI-assisted investigation, RAG with local embeddings, ML-KEM/ML-DSA PQC layer, and React + TypeScript + Tailwind CSS Command Center.
+  - **P1.4:** Implement authentication, password hashing, JWT/session management, RBAC enforcement, and backend-derived analyst identity.
+  - Install PostgreSQL driver (`psycopg2-binary` or `psycopg[binary]`) and verify live Neon PostgreSQL connectivity when `DATABASE_URL` is provided.
+  - Implement macOS endpoint agent, RansomGuard, OpenAI-assisted investigation, RAG with local embeddings, ML-KEM/ML-DSA PQC layer, and React + TypeScript + Tailwind CSS Command Center.
 
 ---
 
