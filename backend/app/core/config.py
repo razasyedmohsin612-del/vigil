@@ -4,7 +4,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # backend/
+load_dotenv(BASE_DIR / ".env", override=False)
 PROJECT_DIR = BASE_DIR.parent                             # VIGIL project root
 DATA_DIR = BASE_DIR / "data"
 MODEL_DIR = BASE_DIR / "models"

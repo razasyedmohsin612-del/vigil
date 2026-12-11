@@ -153,12 +153,13 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
   - Generate offline PostgreSQL SQL: `venv/bin/alembic -x url=postgresql://user:pass@localhost/vigil upgrade head --sql`
   - Apply migrations: `venv/bin/alembic upgrade head`
   - Roll back one revision: `venv/bin/alembic downgrade -1`
-- **Neon PostgreSQL Status:** `psycopg==3.2.3` (psycopg 3) installed in `backend/venv/` and SQLAlchemy `postgresql+psycopg` engine construction verified offline (`Dialect: postgresql Driver: psycopg`). `DATABASE_URL` is not configured in the environment, so live Neon PostgreSQL connectivity verification remains **pending**. Note: `psycopg-binary==3.2.3` wheel timed out on PyPI over the local network; install `psycopg[binary]==3.2.3` (or system `libpq`) before connecting to live Neon.
-- **Manual Step to Configure Neon `DATABASE_URL`:**
-  1. Create a `.env` file locally (never commit it) or export `DATABASE_URL` in your shell:
-     `export DATABASE_URL="postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require"`
-  2. Verify connectivity and apply migrations (`cd backend && venv/bin/alembic upgrade head`).
-  3. Run `venv/bin/python -m scripts.migrate_legacy --source vigil.db --target "$DATABASE_URL"` to import historical data idempotently.
+- **Neon PostgreSQL Status:** **Connected & Schema Migrated.**
+  - Driver: `psycopg==3.2.3` with system `libpq` (`140021`, `pq.__impl__ == 'python'`).
+  - `DATABASE_URL` stored securely in gitignored `backend/.env` (`.env.example` restored to placeholder) and loaded via `python-dotenv` (`override=False`) in `app/core/config.py`.
+  - Live Server: `PostgreSQL 18.7 (1a43115) on aarch64-unknown-linux-gnu` (`neondb`, schema `public`).
+  - Initial inspection confirmed `neondb` was completely empty (`Tables: []`, no `alembic_version`).
+  - Applied `venv/bin/alembic upgrade head` -> `0001_baseline (head)`; all 10 tables + `alembic_version` created in `public` with `0` legacy rows imported.
+- **Data Migration Pending Approval:** Historical SQLite records (`11,732` events, `880` user-days, `24` alerts, `4` audit logs, `2` contact messages) remain preserved in `backend/vigil.db` and have **not** been imported into `neondb` yet (awaiting explicit import approval).
 
 ### Legacy-to-New Migration Mapping (`backend/scripts/migrate_legacy.py`)
 | Source (`vigil.db`) | Target Table(s) | Mapping & Provenance Rules |
@@ -171,11 +172,15 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
 | Distinct `events.user_id` (40) | `subjects` | Derives monitored `subjects` (`subject_key = user_id`), marking `is_synthetic = True` only when `user_id` is present in `backend/data/vigil_events.csv`. Never creates login `users`. |
 | Distinct `events.device_id` (95) | `devices` | Derives `devices` (`device_key = device_id`) linked to `subjects.id` when single-owner. Never invents `endpoint_agents`. |
 
-### Isolated Migration Rehearsal Results (SQLite Fixture)
-- **Target:** Isolated temporary SQLite database (`tests/rehearsal_target.db`, removed after verification; `backend/vigil.db` untouched).
-- **Run 1:** Applied `0001_baseline`, imported all 5 legacy tables (`11,732` events, `880` user_days, `24` alerts, `4` audit_log, `2` contact_messages) plus `40` subjects and `95` devices (`0` login users, `0` endpoint agents).
-- **Run 2 (Idempotency):** Re-ran `migrate_legacy`; `inserted = 0` across all 7 tables, target row counts unchanged.
-- **Verification:** `PRAGMA integrity_check` = `ok`; `PRAGMA foreign_key_check` = `[]`; detection pipeline (`load_events`, `build_user_days`, `rule_frame`) verified on migrated data (`11,732` events, `880` user-days, `880` rule rows).
+### Isolated Migration Rehearsal Results (SQLite & PostgreSQL 18.7)
+- **SQLite Fixture (`tests/rehearsal_target.db`, removed):**
+  - Run 1 imported all 5 legacy tables (`11,732` events, `880` user_days, `24` alerts, `4` audit_log, `2` contact_messages) + `40` subjects + `95` devices (`0` login users, `0` endpoint agents).
+  - Run 2 (Idempotency): `inserted = 0` across all 7 tables; `PRAGMA integrity_check` = `ok`; `PRAGMA foreign_key_check` = `[]`.
+- **PostgreSQL 18.7 Isolated Temp DB (`vigil_rehearsal_tmp` on Neon, dropped cleanly after verification):**
+  - Applied `0001_baseline`, ran `migrate_legacy_db` twice:
+    - Run 1 & Run 2 target counts identical: `events`: 11,732, `user_days`: 880, `alerts`: 24, `audit_log`: 4, `contact_messages`: 2, `subjects`: 40, `devices`: 95 (`0` login users, `0` endpoint agents).
+    - Verified sample Event #1 (`id=1, user=U007, ts=2026-10-01T08:01:00`), Alert #1 (`id=1, user=U006, status=open, score=67.5`), AuditLog #1 (`id=1, actor=Analyst, action=alert_reviewed`), `0` FK orphans across 95 linked devices, and `events_id_seq = 11732`.
+    - Fixed `migrate_legacy.py` `_insert_ignore` to compute `inserted = after - before` instead of relying on `cursor.rowcount` (which psycopg3 returns as `-1` on multi-row `ON CONFLICT DO NOTHING`).
 
 ### Database & Security Design Rules
 - Actual login `users` (Administrator, Security Analyst, Employee) and monitored `subjects` (e.g., `U001`) are strictly separate entities.
@@ -211,15 +216,22 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
     - Added foundational domain models (`Organization`, `User`, `Subject`, `Device`, `EndpointAgent`) alongside preserved legacy models (`Event`, `UserDay`, `Alert`, `AuditLog`, `ContactMessage`).
     - Installed `alembic==1.14.0`, configured `backend/alembic.ini` and `backend/alembic/env.py`, created reversible baseline revision `0001_baseline`, verified offline PostgreSQL SQL generation and temporary SQLite fixture `upgrade head` / `downgrade base`.
     - Verified `25 passed, 1 warning in 2.99s` via `pytest`, verified `app.main:app` import, and verified `backend/vigil.db` + `backups/vigil_baseline_2026-12-11.db` remain untouched.
-  - **P1.4 — Neon PostgreSQL Readiness and Legacy Migration** *(Completed; live Neon connection pending `DATABASE_URL`)*
+  - **P1.4 — Neon PostgreSQL Readiness and Legacy Migration** *(Completed, commit `25d9860`)*
     - Committed P1.3 baseline (`875f4bd`).
     - Installed `psycopg==3.2.3` in `backend/venv/`, updated `backend/requirements.txt`, normalized `postgres://` and `postgresql://` to `postgresql+psycopg://` in `app/core/config.py` and `alembic/env.py`, and verified offline PostgreSQL engine construction (`Dialect: postgresql Driver: psycopg`).
     - Reviewed `0001_baseline_and_platform_foundation.py` (all 10 tables, FKs, indexes, unique constraints, and downgrade ordering verified).
-    - Implemented idempotent legacy migration script `backend/scripts/migrate_legacy.py` and completed isolated rehearsal + idempotency verification (`inserted=0` on second run, `PRAGMA integrity_check` = `ok`, `PRAGMA foreign_key_check` = `[]`).
+    - Implemented idempotent legacy migration script `backend/scripts/migrate_legacy.py` and completed isolated SQLite rehearsal + idempotency verification (`inserted=0` on second run, `PRAGMA integrity_check` = `ok`, `PRAGMA foreign_key_check` = `[]`).
     - Verified `25 passed, 1 warning in 1.63s` via `pytest` and verified `backend/vigil.db` + `backups/vigil_baseline_2026-12-11.db` remain unchanged.
+  - **P1.5 — Live Neon PostgreSQL Integration and Migration Verification** *(Completed)*
+    - Committed P1.4 baseline (`25d9860`).
+    - Moved Neon `DATABASE_URL` from `.env.example` into gitignored `backend/.env` and restored `.env.example`; updated `app/core/config.py` (`load_dotenv`) and `tests/conftest.py` (ensures pytest always uses `test_vigil.db`).
+    - Verified `psycopg==3.2.3` with system `libpq` (`140021`) and live Neon `PostgreSQL 18.7` connectivity.
+    - Inspected `neondb` (`public` empty, `0` tables), applied `alembic upgrade head` -> `0001_baseline (head)`, and verified all 10 tables exist with `0` rows.
+    - Executed isolated PostgreSQL rehearsal on temporary `vigil_rehearsal_tmp` DB (Run 1 + Run 2 idempotency, sequence sync `events_id_seq=11732`, `0` FK orphans) and dropped `vigil_rehearsal_tmp`.
+    - Verified `25 passed, 1 warning in 2.13s` via `pytest`, `app.main:app` import, and `backend/vigil.db` + `backups/vigil_baseline_2026-12-11.db` integrity.
 - **Pending Tasks:**
-  - Verify live Neon PostgreSQL connectivity (requires `DATABASE_URL` and `psycopg[binary]` / `libpq`) and execute approved schema + legacy data migration to Neon.
-  - **P1.5:** Implement authentication, password hashing, JWT/session management, RBAC enforcement, and backend-derived analyst identity.
+  - Execute approved legacy data import (`backend/scripts/migrate_legacy.py`) into live Neon `neondb` when authorized.
+  - Implement authentication, password hashing, JWT/session management, RBAC enforcement, and backend-derived analyst identity.
   - Implement macOS endpoint agent, RansomGuard, OpenAI-assisted investigation, RAG with local embeddings, ML-KEM/ML-DSA PQC layer, and React + TypeScript + Tailwind CSS Command Center.
 
 ---

@@ -58,11 +58,15 @@ def _load_synthetic_user_ids(csv_path: Path) -> set[str]:
         return {row["user_id"] for row in reader if row.get("user_id")}
 
 
+def _table_count(session: Session, model) -> int:
+    return int(session.scalar(select(func.count()).select_from(model)) or 0)
+
+
 def _insert_ignore(session: Session, model, rows: list[dict], conflict_cols: list[str], batch_size: int = 500) -> int:
     if not rows:
         return 0
+    before = _table_count(session, model)
     dialect = session.bind.dialect.name
-    inserted = 0
     for i in range(0, len(rows), batch_size):
         chunk = rows[i : i + batch_size]
         if dialect == "postgresql":
@@ -71,9 +75,9 @@ def _insert_ignore(session: Session, model, rows: list[dict], conflict_cols: lis
             stmt = sqlite_insert(model.__table__).values(chunk).on_conflict_do_nothing(index_elements=conflict_cols)
         else:
             raise ValueError(f"Unsupported target dialect for idempotent import: {dialect}")
-        result = session.execute(stmt)
-        inserted += int(result.rowcount or 0)
-    return inserted
+        session.execute(stmt)
+    after = _table_count(session, model)
+    return max(0, after - before)
 
 
 def _sync_pg_sequences(session: Session, tables: list[str]) -> None:
