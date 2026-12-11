@@ -239,12 +239,18 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
     - Protected all sensitive APIs (fail-closed `401`/`403`) and derived `reviewed_by` and `AuditLog.actor` strictly from authenticated sessions; added `create-admin` CLI command in `app/cli.py`.
     - Built `site/login.html` and updated `site/dashboard.html` with authenticated route protection, logout/expiry handling, and role-aware views.
     - Updated `test_api.py` and added `test_auth_rbac.py`; full backend test suite: `32 passed, 1 warning in 3.46s`.
-  - **P1.7 — Endpoint Agent, RansomGuard and Insider Threat Integration** *(Completed)*
+  - **P1.7 — Endpoint Agent, RansomGuard and Insider Threat Integration** *(Completed, commit `bc551e1`)*
     - Added `Event.origin` (`simulated` vs `endpoint_agent`), `Event.external_event_id` (deduplication), `ProtectedFolder`, and `ContainmentAction` models + Alembic migration `0003_endpoint_agent_and_ransomguard.py`; applied to Neon `neondb` (`0003_endpoint_ransomguard (head)`, `0` rows).
     - Implemented per-device agent authentication (`require_agent`), admin agent registration (`POST /api/agents/register`), agent health (`GET /api/agents`), protected folder CRUD (`GET/POST/DELETE /api/protected-folders`), and agent sync/heartbeat (`GET /api/agent/config`, `POST /api/agent/heartbeat`).
     - Implemented RansomGuard burst detector (`app/modules/ransomguard/detector.py`) with noise filtering and analyst-approved containment workflow (`/api/ransomguard/status`, `/api/ransomguard/containment`, `/api/ransomguard/containment/{id}/decide`), integrated with the existing insider-threat scoring pipeline via `POST /api/agent/events`.
     - Built Python stdlib macOS endpoint agent under `agent/vigil_agent/` (`config.py`, `queue.py` SQLite offline queue, `monitor.py` low-resource snapshot diffing, `client.py`, `runner.py`, and `agent/README.md` install/run/manual-test guide).
     - Added `backend/tests/test_agent_ransomguard.py`; full backend test suite: `36 passed, 1 warning in 4.39s`.
+  - **P1.8 — Incident Management, Threat Correlation and Investigation Workflow** *(Completed)*
+    - Added `Incident`, `IncidentAlert`, `InvestigationNote` models and `ContainmentAction.incident_id` + Alembic migration `0004_incidents_and_correlation.py`; applied to Neon `neondb` (`0004_incidents_correlation (head)`, `0` historical rows).
+    - Implemented deterministic, explainable threat correlation engine (`app/modules/incidents/correlator.py`) clustering open/escalated alerts within a 3-day window by shared monitored subject, shared device, and shared indicators, preserving `Event.origin` (`endpoint_agent` vs `simulated`) and preventing duplicate incidents via `correlation_key`.
+    - Implemented full incident lifecycle, search/filtering/sorting/pagination, chronological investigation timeline, investigation notes, manual alert link/unlink, and containment integration (`app/modules/incidents/router.py`), enforcing `security_analyst`/`administrator` RBAC (`403` for `employee`) and session-derived audit actors.
+    - Extended `site/dashboard.html` with Incident & Correlation list, filters, detail timeline, assignment/status/severity controls, investigation notes, and containment decision actions.
+    - Added `backend/tests/test_incidents_correlation.py`; full backend test suite: `39 passed, 1 warning in 5.04s`.
 - **Pending Tasks:**
   - Execute approved legacy data import (`backend/scripts/migrate_legacy.py`) into live Neon `neondb` when authorized.
   - Implement OpenAI-assisted investigation, RAG with local embeddings, ML-KEM/ML-DSA PQC layer, and React + TypeScript + Tailwind CSS Command Center.

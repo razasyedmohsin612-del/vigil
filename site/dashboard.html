@@ -85,6 +85,68 @@ code{font-size:13px}
       <button type="button" data-export="json">Download JSON</button>
     </p>
 
+    <h2>Incidents &amp; Threat Correlation</h2>
+    <div class="form-row">
+      <div><label for="inc-q">Search</label><input id="inc-q" type="text" placeholder="Key, title, subject"></div>
+      <div><label for="inc-status">Status</label>
+        <select id="inc-status">
+          <option value="">All</option>
+          <option value="new">New</option>
+          <option value="investigating">Investigating</option>
+          <option value="contained">Contained</option>
+          <option value="resolved">Resolved</option>
+          <option value="closed">Closed</option>
+        </select>
+      </div>
+      <div><label for="inc-sev">Severity</label>
+        <select id="inc-sev">
+          <option value="">All</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+      <div><button id="inc-filter-btn" type="button">Filter</button></div>
+      <div><button id="inc-correlate-btn" class="primary" type="button">Correlate Open Alerts</button></div>
+    </div>
+    <div class="wrap"><table>
+      <thead><tr><th>Key</th><th>Title</th><th>Severity</th><th>Status</th><th>Source</th><th>Assignee</th><th>Updated</th></tr></thead>
+      <tbody id="incidents-body"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+    </table></div>
+
+    <div id="incident-detail" class="note" style="margin-top:16px" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <h3 id="inc-detail-title" style="margin:0"></h3>
+        <button id="inc-close-detail" type="button">Close panel</button>
+      </div>
+      <p id="inc-detail-meta" class="muted"></p>
+      <div class="form-row">
+        <div><label for="inc-edit-status">Status</label>
+          <select id="inc-edit-status">
+            <option value="new">new</option><option value="investigating">investigating</option>
+            <option value="contained">contained</option><option value="resolved">resolved</option><option value="closed">closed</option>
+          </select>
+        </div>
+        <div><label for="inc-edit-sev">Severity</label>
+          <select id="inc-edit-sev">
+            <option value="critical">critical</option><option value="high">high</option>
+            <option value="medium">medium</option><option value="low">low</option>
+          </select>
+        </div>
+        <div><label for="inc-edit-assignee">Assign analyst (email)</label><input id="inc-edit-assignee" type="email" placeholder="analyst@company.com"></div>
+        <div><button id="inc-save-btn" class="primary" type="button">Update Incident</button></div>
+      </div>
+      <div id="inc-detail-body"></div>
+      <form id="inc-note-form" class="form-row" style="margin-top:12px">
+        <div><label for="inc-note-type">Note type</label>
+          <select id="inc-note-type"><option value="note">note</option><option value="finding">finding</option><option value="evidence">evidence</option><option value="decision">decision</option></select>
+        </div>
+        <div style="flex:1;min-width:220px"><label for="inc-note-text">Investigation note</label><input id="inc-note-text" type="text" required minlength="2" style="width:100%" placeholder="Record findings or evidence"></div>
+        <div><button type="submit">Add Note</button></div>
+      </form>
+    </div>
+
     <h2>Model evaluation</h2>
     <div id="eval" class="note">Loading…</div>
 
@@ -236,11 +298,116 @@ code{font-size:13px}
     });
   }
 
+  function loadIncidents(){
+    var params = new URLSearchParams();
+    var q = ($('inc-q') && $('inc-q').value || '').trim();
+    var st = ($('inc-status') && $('inc-status').value) || '';
+    var sv = ($('inc-sev') && $('inc-sev').value) || '';
+    if (q) params.set('q', q);
+    if (st) params.set('status', st);
+    if (sv) params.set('severity', sv);
+    return api('/api/incidents?' + params.toString()).then(function(data){
+      var rows = data.items || [];
+      $('incidents-body').innerHTML = rows.length ? rows.map(function(i){
+        return '<tr data-inc-id="' + i.id + '" style="cursor:pointer">' +
+          '<td><code>' + esc(i.incident_key) + '</code></td>' +
+          '<td><b>' + esc(i.title) + '</b></td>' +
+          '<td><span class="sev ' + esc(i.severity) + '">' + esc(i.severity) + '</span></td>' +
+          '<td>' + esc(i.status) + '</td>' +
+          '<td><code>' + esc(i.detection_source) + '</code></td>' +
+          '<td>' + esc(i.assigned_to || 'Unassigned') + '</td>' +
+          '<td class="muted">' + esc(i.updated_at.replace('T',' ').slice(0,19)) + '</td>' +
+          '</tr>';
+      }).join('') : '<tr><td colspan="7" class="muted">No incidents found. Click "Correlate Open Alerts" to cluster active alerts.</td></tr>';
+    });
+  }
+
+  var activeIncidentId = null;
+  function openIncident(id){
+    activeIncidentId = id;
+    return api('/api/incidents/' + id).then(function(d){
+      var inc = d.incident;
+      $('incident-detail').hidden = false;
+      $('inc-detail-title').textContent = inc.incident_key + ' — ' + inc.title;
+      $('inc-detail-meta').textContent = 'Subject: ' + (inc.subject_key || 'N/A') + ' | Device: ' + (inc.device_key || 'N/A') + ' | Origins: ' + JSON.stringify(d.event_origins || {});
+      $('inc-edit-status').value = inc.status;
+      $('inc-edit-sev').value = inc.severity;
+      $('inc-edit-assignee').value = inc.assigned_to || '';
+
+      var alertsHtml = d.alerts.length ? '<ul>' + d.alerts.map(function(a){
+        return '<li><b>Alert #' + a.id + '</b> (' + esc(a.severity) + ', ' + a.risk_score + ') — ' + esc(a.correlation_reason) + '</li>';
+      }).join('') + '</ul>' : '<p class="muted">No linked alerts.</p>';
+
+      var containHtml = d.containments.length ? '<ul>' + d.containments.map(function(c){
+        var btns = (c.status === 'pending_approval') ?
+          ' <button type="button" data-c-decide="approved" data-cid="' + c.id + '">Approve</button>' +
+          '<button type="button" data-c-decide="rejected" data-cid="' + c.id + '">Reject</button>' : '';
+        return '<li><code>' + esc(c.action_type) + '</code> — <b>' + esc(c.status) + '</b> (req: ' + esc(c.requested_by) +
+          (c.decided_by ? ', decided: ' + esc(c.decided_by) : '') + ')' + btns + '</li>';
+      }).join('') : '<p class="muted">No containment requests.</p>';
+
+      var timeHtml = d.timeline.length ? '<ul>' + d.timeline.map(function(t){
+        return '<li><span class="muted">' + esc(t.at.replace('T',' ').slice(0,19)) + '</span> <b>' + esc(t.title) + '</b>: ' + esc(t.detail) + '</li>';
+      }).join('') + '</ul>' : '<p class="muted">No timeline entries.</p>';
+
+      $('inc-detail-body').innerHTML =
+        '<h4>Correlated Alerts</h4>' + alertsHtml +
+        '<h4>Containment Decisions</h4>' + containHtml +
+        '<h4>Chronological Timeline</h4>' + timeHtml;
+    });
+  }
+
   function refreshAnalyst(){
     loadStats();
     loadEval();
-    Promise.all([loadAlerts(), loadAudit()]).catch(function(err){ flash(err.message, false); });
+    Promise.all([loadAlerts(), loadIncidents(), loadAudit()]).catch(function(err){ flash(err.message, false); });
   }
+
+  $('inc-filter-btn').addEventListener('click', function(){ loadIncidents().catch(function(e){ flash(e.message, false); }); });
+  $('inc-correlate-btn').addEventListener('click', function(){
+    api('/api/incidents/correlate', { method: 'POST' }).then(function(r){
+      flash('Correlated: ' + r.incidents_created + ' created, ' + r.alerts_linked + ' alerts linked.', true);
+      refreshAnalyst();
+    }).catch(function(e){ flash(e.message, false); });
+  });
+  $('incidents-body').addEventListener('click', function(e){
+    var tr = e.target.closest('tr[data-inc-id]');
+    if (tr) openIncident(tr.getAttribute('data-inc-id')).catch(function(err){ flash(err.message, false); });
+  });
+  $('inc-close-detail').addEventListener('click', function(){ $('incident-detail').hidden = true; activeIncidentId = null; });
+  $('inc-save-btn').addEventListener('click', function(){
+    if (!activeIncidentId) return;
+    api('/api/incidents/' + activeIncidentId, {
+      method: 'PATCH',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        status: $('inc-edit-status').value,
+        severity: $('inc-edit-sev').value,
+        assigned_to: $('inc-edit-assignee').value.trim()
+      })
+    }).then(function(){ flash('Incident updated.', true); openIncident(activeIncidentId); refreshAnalyst(); })
+      .catch(function(e){ flash(e.message, false); });
+  });
+  $('inc-note-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    if (!activeIncidentId) return;
+    api('/api/incidents/' + activeIncidentId + '/notes', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ note_type: $('inc-note-type').value, content: $('inc-note-text').value.trim() })
+    }).then(function(){ $('inc-note-text').value = ''; flash('Note added.', true); openIncident(activeIncidentId); refreshAnalyst(); })
+      .catch(function(e){ flash(e.message, false); });
+  });
+  $('inc-detail-body').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-c-decide]');
+    if (!b) return;
+    api('/api/ransomguard/containment/' + b.getAttribute('data-cid') + '/decide', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ decision: b.getAttribute('data-c-decide'), notes: 'Decided from incident view' })
+    }).then(function(){ flash('Containment updated.', true); openIncident(activeIncidentId); refreshAnalyst(); })
+      .catch(function(err){ flash(err.message, false); });
+  });
 
   $('logout-btn').addEventListener('click', function(){
     fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).finally(function(){

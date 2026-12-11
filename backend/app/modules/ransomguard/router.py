@@ -26,6 +26,7 @@ def _utc_now() -> dt.datetime:
 
 class ContainmentRequestIn(BaseModel):
     alert_id: int
+    incident_id: int | None = None
     device_id: int | None = None
     action_type: Literal["isolate_folder", "lock_agent_sync", "quarantine_alert"]
     notes: str = Field(default="", max_length=1000)
@@ -150,6 +151,7 @@ def request_containment(
 
     action = ContainmentAction(
         alert_id=body.alert_id,
+        incident_id=body.incident_id,
         device_id=body.device_id,
         action_type=body.action_type,
         status="pending_approval",
