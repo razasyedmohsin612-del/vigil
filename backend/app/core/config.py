@@ -11,7 +11,8 @@ load_dotenv(BASE_DIR / ".env", override=False)
 PROJECT_DIR = BASE_DIR.parent                             # VIGIL project root
 DATA_DIR = BASE_DIR / "data"
 MODEL_DIR = BASE_DIR / "models"
-SITE_DIR = PROJECT_DIR / "site"                           # static website + dashboard
+FRONTEND_DIST_DIR = PROJECT_DIR / "frontend" / "dist"  # React production build
+SITE_DIR = PROJECT_DIR / "site"                           # legacy static fallback
 
 
 def normalize_database_url(raw: str) -> str:

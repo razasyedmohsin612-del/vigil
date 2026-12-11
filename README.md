@@ -44,27 +44,41 @@ VIGIL/
 
 ## Quick start
 
-Requires Python 3.11 or newer.
+Requires Python 3.12+ and Node.js 20+.
+
+### 1. Frontend (React + TypeScript + Tailwind CSS)
+
+```bash
+cd frontend
+npm install
+npm run build                        # outputs to frontend/dist/ (served by FastAPI)
+# Or for hot-reload development alongside FastAPI:
+npm run dev                          # http://127.0.0.1:5173 (proxies /api to :8000)
+```
+
+Run frontend tests with `npm test` (Vitest) and type-checking with `npm run typecheck`.
+
+### 2. Backend (FastAPI)
 
 ```bash
 cd backend
-python -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
+source venv/bin/activate
 pip install -r requirements-dev.txt
 
-python -m app.cli init-demo          # load demo data, train the model, score, evaluate
-uvicorn app.main:app --reload        # then open http://127.0.0.1:8000
+alembic upgrade head                 # apply schema migrations
+python -m app.cli create-admin --email admin@company.com --name "SOC Admin"
+uvicorn app.main:app --reload        # http://127.0.0.1:8000
 ```
 
 Then open:
 
-- http://127.0.0.1:8000/ for the website
-- http://127.0.0.1:8000/dashboard.html for the analyst dashboard
-- http://127.0.0.1:8000/docs for the API
+- http://127.0.0.1:8000/ for the public VIGIL homepage
+- http://127.0.0.1:8000/login to sign in to the Unified Security Command Center
+- http://127.0.0.1:8000/docs for the OpenAPI documentation
 
-Run the tests with `pytest` from the `backend/` folder.
+Run backend tests with `pytest -v` from `backend/`.
 
-`init-demo` resets the database, so run it only when you want fresh demo data.
+Note: `python -m app.cli init-demo` resets the target database; never run it against live data.
 
 ## How detection works
 

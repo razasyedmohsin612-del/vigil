@@ -251,7 +251,7 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
     - Implemented full incident lifecycle, search/filtering/sorting/pagination, chronological investigation timeline, investigation notes, manual alert link/unlink, and containment integration (`app/modules/incidents/router.py`), enforcing `security_analyst`/`administrator` RBAC (`403` for `employee`) and session-derived audit actors.
     - Extended `site/dashboard.html` with Incident & Correlation list, filters, detail timeline, assignment/status/severity controls, investigation notes, and containment decision actions.
     - Added `backend/tests/test_incidents_correlation.py`; full backend test suite: `39 passed, 1 warning in 5.04s`.
-  - **P1.9 — AI Security Copilot, RAG and Post-Quantum Cryptography** *(Completed)*
+  - **P1.9 — AI Security Copilot, RAG and Post-Quantum Cryptography** *(Completed, commit `5da7760`)*
     - Installed `openai==1.58.1`, `pypdf==5.1.0`, `kyber-py==1.2.0`, `dilithium-py==1.5.1`, and `python-multipart==0.0.19` in `backend/venv/` and updated `backend/requirements.txt`.
     - Added `KnowledgeDocument`, `KnowledgeChunk`, `AIInvestigation`, `PQCKey`, and `PQCOperation` models + Alembic migration `0005_rag_copilot_and_pqc.py`; applied to Neon `neondb` (`0005_rag_copilot_pqc (head)`, `0` historical rows).
     - Implemented local-embedding RAG (`app/modules/knowledge/rag.py`, `router.py`) using `HashingVectorizer` (256-dim L2-normalized) + `numpy` cosine similarity over `.txt`/`.md`/`.pdf` documents (with page numbers, 5 MB limit, path-traversal sanitization, re-indexing, deletion) and RBAC-gated operational VIGIL context, with prompt-injection neutralization.
@@ -259,9 +259,15 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
     - Implemented PQC demonstration module (`app/modules/pqc/service.py`, `router.py`) using `kyber_py.ml_kem.ML_KEM_768` (FIPS 203) and `dilithium_py.ml_dsa.ML_DSA_65` (FIPS 204), storing private keys server-side only and never returning them in API responses.
     - Extended `site/dashboard.html` with Incident AI Copilot panel, Knowledge Base upload/delete table, and PQC demonstration controls.
     - Added `backend/tests/test_ai_rag_pqc.py` (with mocked OpenAI client, zero live API expenditure); full backend test suite: `42 passed, 1 warning in 6.21s`.
+  - **P1.10 — Complete React Frontend & Unified Security Command Center** *(Completed)*
+    - Created unified React + TypeScript + Vite + Tailwind CSS application under `frontend/` (`src/app/`, `src/components/`, `src/layouts/`, `src/pages/`, `src/features/`, `src/services/`, `src/types/`, `src/styles/`).
+    - Extracted embedded base64 intro video from `site/index.html` into `frontend/public/assets/vigil-intro.mp4` (5.79 MB) and preserved `vigil-logo.png` in `frontend/public/assets/vigil-logo.png`.
+    - Implemented centralized `apiFetch` (`credentials: "include"`), `AuthContext` (`/api/auth/me`, `/api/auth/login`, `/api/auth/logout`), `ProtectedRoute`, and role-aware `CommandLayout` for `administrator`, `security_analyst`, and `employee`.
+    - Built Public `HomePage`, `LoginPage`, `OverviewPage`, `IncidentsPage`, `EndpointsPage`, `CopilotPage`, `PqcPage`, `ReportsPage`, `AdminPage`, and `EmployeePage` wired to all live FastAPI endpoints.
+    - Updated `backend/app/main.py` and `backend/app/core/config.py` to serve `frontend/dist/` with SPA fallback (retaining `site/` as fallback if `dist` is absent).
+    - Verified `tsc --noEmit` (0 errors), `vitest run` (`5 passed`), `vite build`, and `pytest -v` (`42 passed, 1 warning in 6.65s`).
 - **Pending Tasks:**
   - Execute approved legacy data import (`backend/scripts/migrate_legacy.py`) into live Neon `neondb` when authorized.
-  - Implement React + TypeScript + Tailwind CSS Enterprise Security Command Center.
 
 ---
 
