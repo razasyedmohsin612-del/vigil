@@ -200,8 +200,8 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
 
 ## 9. Phase & Milestone Tracking
 
-- **Current Phase:** Phase 1 — Foundation, Protection, and Core Backend Modernization *(In Progress)*
-- **Completed Phases:** None yet
+- **Current Phase:** Phase 1 — Foundation, Protection, and Core Backend Modernization *(Completed)*
+- **Completed Phases:** Phase 1 (P1.1–P1.11)
 - **Completed Milestones:**
   - **P1.1 — Repository Foundation and Baseline Protection** *(Completed)*
     - Repository structure, dependencies, database, models, datasets, and assets inspected.
@@ -259,13 +259,19 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
     - Implemented PQC demonstration module (`app/modules/pqc/service.py`, `router.py`) using `kyber_py.ml_kem.ML_KEM_768` (FIPS 203) and `dilithium_py.ml_dsa.ML_DSA_65` (FIPS 204), storing private keys server-side only and never returning them in API responses.
     - Extended `site/dashboard.html` with Incident AI Copilot panel, Knowledge Base upload/delete table, and PQC demonstration controls.
     - Added `backend/tests/test_ai_rag_pqc.py` (with mocked OpenAI client, zero live API expenditure); full backend test suite: `42 passed, 1 warning in 6.21s`.
-  - **P1.10 — Complete React Frontend & Unified Security Command Center** *(Completed)*
+  - **P1.10 — Complete React Frontend & Unified Security Command Center** *(Completed, commit `519bfc8`)*
     - Created unified React + TypeScript + Vite + Tailwind CSS application under `frontend/` (`src/app/`, `src/components/`, `src/layouts/`, `src/pages/`, `src/features/`, `src/services/`, `src/types/`, `src/styles/`).
     - Extracted embedded base64 intro video from `site/index.html` into `frontend/public/assets/vigil-intro.mp4` (5.79 MB) and preserved `vigil-logo.png` in `frontend/public/assets/vigil-logo.png`.
     - Implemented centralized `apiFetch` (`credentials: "include"`), `AuthContext` (`/api/auth/me`, `/api/auth/login`, `/api/auth/logout`), `ProtectedRoute`, and role-aware `CommandLayout` for `administrator`, `security_analyst`, and `employee`.
     - Built Public `HomePage`, `LoginPage`, `OverviewPage`, `IncidentsPage`, `EndpointsPage`, `CopilotPage`, `PqcPage`, `ReportsPage`, `AdminPage`, and `EmployeePage` wired to all live FastAPI endpoints.
     - Updated `backend/app/main.py` and `backend/app/core/config.py` to serve `frontend/dist/` with SPA fallback (retaining `site/` as fallback if `dist` is absent).
     - Verified `tsc --noEmit` (0 errors), `vitest run` (`5 passed`), `vite build`, and `pytest -v` (`42 passed, 1 warning in 6.65s`).
+  - **P1.11 — Final Integration, Security Validation & Expo Readiness** *(Completed)*
+    - Conducted security audit (`pip check` clean, `npm audit --omit=dev` 0 prod vulnerabilities, zero dangerous DOM/SQL sinks).
+    - Added HTTP security headers middleware (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` on `/api/auth/`), configurable `VIGIL_CORS_ORIGINS`, and sliding-window login brute-force rate limiting (`10` attempts / `5` min -> `429`).
+    - Added `backend/tests/test_e2e_security_expo.py` and fixed async test assertion in `frontend/src/test/app.test.tsx`.
+    - Created `docs/EXPO_DEMO_GUIDE.md` (5-scenario expo walkthrough) and `docs/SECURITY_ASSESSMENT.md`.
+    - Final verification: `44 passed, 1 warning in 8.39s` (backend pytest), `5 passed` (frontend Vitest), `tsc --noEmit` 0 errors, `vite build` clean, Neon `0005_rag_copilot_pqc (head)` (`0` historical rows), `backend/vigil.db` + `backups/vigil_baseline_2026-12-11.db` untouched.
 - **Pending Tasks:**
   - Execute approved legacy data import (`backend/scripts/migrate_legacy.py`) into live Neon `neondb` when authorized.
 

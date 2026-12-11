@@ -80,6 +80,11 @@ Run backend tests with `pytest -v` from `backend/`.
 
 Note: `python -m app.cli init-demo` resets the target database; never run it against live data.
 
+## Documentation & Expo Demo
+
+- [Expo Demonstration Guide](docs/EXPO_DEMO_GUIDE.md) — repeatable 5-scenario walkthrough
+- [Security Validation & Assessment](docs/SECURITY_ASSESSMENT.md) — security controls, fixes, and residual limitations
+
 ## How detection works
 
 For each user and day, the pipeline builds ten features: logons, after-hours logons, unfamiliar devices, unauthorised sensitive access, megabytes downloaded, external transfers, file modifications, file renames, changes with ransomware-style extensions, and canary-file hits.

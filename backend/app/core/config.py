@@ -41,6 +41,7 @@ ADMIN_KEY = os.getenv("VIGIL_ADMIN_KEY", "")              # empty = open (dev on
 SESSION_COOKIE_NAME = "vigil_session"
 SESSION_TTL_MINUTES = int(os.getenv("VIGIL_SESSION_TTL_MINUTES", "480"))
 COOKIE_SECURE = os.getenv("VIGIL_COOKIE_SECURE", "false").lower() in {"1", "true", "yes"}
+CORS_ORIGINS = [o.strip() for o in os.getenv("VIGIL_CORS_ORIGINS", "").split(",") if o.strip()]
 
 # OpenAI Copilot (optional; core detection never depends on OpenAI)
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()

@@ -94,7 +94,7 @@ describe('VIGIL React Command Center', () => {
     )
 
     expect(await screen.findByText(/My Account & Assigned Devices/i)).toBeInTheDocument()
-    expect(screen.getByText('MAC-100')).toBeInTheDocument()
+    expect(await screen.findByText('MAC-100')).toBeInTheDocument()
     expect(screen.queryByText('Administration')).not.toBeInTheDocument()
     expect(screen.queryByText('Incidents')).not.toBeInTheDocument()
   })
