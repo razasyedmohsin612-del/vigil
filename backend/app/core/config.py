@@ -11,6 +11,15 @@ MODEL_DIR = BASE_DIR / "models"
 SITE_DIR = PROJECT_DIR / "site"                           # static website + dashboard
 
 
+def normalize_database_url(raw: str) -> str:
+    """Normalize PostgreSQL URLs to use the psycopg 3 SQLAlchemy dialect."""
+    if raw.startswith("postgres://"):
+        return "postgresql+psycopg://" + raw[len("postgres://"):]
+    if raw.startswith("postgresql://"):
+        return "postgresql+psycopg://" + raw[len("postgresql://"):]
+    return raw
+
+
 def resolve_database_url() -> str:
     """Resolve database URL from DATABASE_URL or legacy VIGIL_DB_URL, defaulting to local SQLite."""
     raw = (
@@ -18,9 +27,7 @@ def resolve_database_url() -> str:
         or os.getenv("VIGIL_DB_URL")
         or f"sqlite:///{BASE_DIR / 'vigil.db'}"
     )
-    if raw.startswith("postgres://"):
-        raw = "postgresql://" + raw[len("postgres://"):]
-    return raw
+    return normalize_database_url(raw)
 
 
 DATABASE_URL = resolve_database_url()

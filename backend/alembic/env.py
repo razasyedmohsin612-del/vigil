@@ -12,7 +12,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 import app.models  # noqa: F401  (ensures all ORM models are registered on Base.metadata)
-from app.core.config import resolve_database_url
+from app.core.config import normalize_database_url, resolve_database_url
 from app.core.database import Base
 
 config = context.config
@@ -27,7 +27,7 @@ def get_url() -> str:
     """Return configured URL, or allow -x sqlalchemy.url=... override for offline/test runs."""
     x_args = context.get_x_argument(as_dictionary=True)
     if "url" in x_args:
-        return x_args["url"]
+        return normalize_database_url(x_args["url"])
     return resolve_database_url()
 
 
