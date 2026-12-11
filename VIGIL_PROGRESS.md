@@ -222,13 +222,13 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
     - Reviewed `0001_baseline_and_platform_foundation.py` (all 10 tables, FKs, indexes, unique constraints, and downgrade ordering verified).
     - Implemented idempotent legacy migration script `backend/scripts/migrate_legacy.py` and completed isolated SQLite rehearsal + idempotency verification (`inserted=0` on second run, `PRAGMA integrity_check` = `ok`, `PRAGMA foreign_key_check` = `[]`).
     - Verified `25 passed, 1 warning in 1.63s` via `pytest` and verified `backend/vigil.db` + `backups/vigil_baseline_2026-12-11.db` remain unchanged.
-  - **P1.5 — Live Neon PostgreSQL Integration and Migration Verification** *(Completed)*
+  - **P1.5 — Live Neon PostgreSQL Integration and Migration Verification** *(Completed, commit `a5d9f2d`)*
     - Committed P1.4 baseline (`25d9860`).
     - Moved Neon `DATABASE_URL` from `.env.example` into gitignored `backend/.env` and restored `.env.example`; updated `app/core/config.py` (`load_dotenv`) and `tests/conftest.py` (ensures pytest always uses `test_vigil.db`).
     - Verified `psycopg==3.2.3` with system `libpq` (`140021`) and live Neon `PostgreSQL 18.7` connectivity.
     - Inspected `neondb` (`public` empty, `0` tables), applied `alembic upgrade head` -> `0001_baseline (head)`, and verified all 10 tables exist with `0` rows.
     - Executed isolated PostgreSQL rehearsal on temporary `vigil_rehearsal_tmp` DB (Run 1 + Run 2 idempotency, sequence sync `events_id_seq=11732`, `0` FK orphans) and dropped `vigil_rehearsal_tmp`.
-    - Verified `25 passed, 1 warning in 2.13s` via `pytest`, `app.main:app` import, and `backend/vigil.db` + `backups/vigil_baseline_2026-12-11.db` integrity.
+    - Final verification: `25 passed, 1 warning in 2.04s` via `pytest`, `app.main:app` import OK, `backend/vigil.db` + `backups/vigil_baseline_2026-12-11.db` intact, and Git history/remotes confirmed free of committed real credentials.
 - **Pending Tasks:**
   - Execute approved legacy data import (`backend/scripts/migrate_legacy.py`) into live Neon `neondb` when authorized.
   - Implement authentication, password hashing, JWT/session management, RBAC enforcement, and backend-derived analyst identity.
