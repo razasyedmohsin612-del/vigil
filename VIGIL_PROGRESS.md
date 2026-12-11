@@ -99,11 +99,16 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
 ## 6. Existing Test & Startup Status
 
 - **Test Suite Inventory:** 25 tests across 3 files (`test_features.py`: 6, `test_api.py`: 8, `test_rules.py`: 11).
-- **Test Execution Status:** **Blocked by missing dev dependencies in `backend/venv`**.
-  - Total executed: 0 / 25 (Passed: 0, Failed: 0).
-  - Reason: `pytest==8.3.4` and `httpx==0.28.1` (listed in `backend/requirements-dev.txt`) are not installed in `backend/venv` (nor in system Python 3.13). Per P1.1 scope restrictions, packages were not modified or installed.
+- **Development Dependencies (`backend/venv/`):** Installed `backend/requirements-dev.txt` (`httpx==0.28.1`, `pytest==8.3.4`, and required sub-dependencies `certifi`, `httpcore`, `iniconfig`, `packaging`, `pluggy`) without upgrading or modifying runtime dependencies.
+- **Baseline Test Execution (`cd backend && venv/bin/pytest -v`):**
+  - **Total tests:** 25
+  - **Passed:** 25
+  - **Failed:** 0
+  - **Skipped:** 0
+  - **Warnings:** 1 (`starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.`)
+  - **Execution time:** 2.51s
 - **Application Startup Status:** `from app.main import app` succeeded cleanly in `backend/venv/bin/python` (Python 3.12.1), loading `VIGIL API 1.0.0`.
-- **Git Status:** Repository is not currently initialized as a Git repository (`fatal: not a git repository`).
+- **Git Status:** Initialized on branch `main`. Initial baseline commit `5f6523e66e30e5edf310c547703a3729d82b0d58` (`5f6523e`) created with 31 safe repository files (excluding `backend/venv/`, `backend/vigil.db`, `backups/`, `__pycache__/`, `.pytest_cache/`).
 
 ---
 
@@ -135,19 +140,22 @@ Verified read-only from `backend/vigil.db` and `backups/vigil_baseline_2026-12-1
     - Verified SQLite backup created at `backups/vigil_baseline_2026-12-11.db` (`PRAGMA integrity_check` = `ok`, exact row counts verified).
     - `AGENTS.md`, `VIGIL_PROGRESS.md`, and `.gitignore` created.
     - Baseline test inventory and dependency gap documented without modifying detection logic or existing data.
+  - **P1.2 — Git Initialization and Verified Test Baseline** *(Completed)*
+    - Initialized Git repository on `main`, verified `.gitignore` exclusions, and created initial baseline commit `5f6523e` (31 files).
+    - Installed `backend/requirements-dev.txt` (`httpx==0.28.1`, `pytest==8.3.4`) into `backend/venv/`.
+    - Executed full backend test suite (`25 passed, 0 failed, 0 skipped, 1 warning in 2.51s`) with zero source code modifications required.
+    - Re-verified `backend/vigil.db`, `backups/vigil_baseline_2026-12-11.db`, datasets, trained model, and `app.main:app` import.
 - **Pending Tasks:**
-  - Install `backend/requirements-dev.txt` in `backend/venv` (in next milestone) and run full baseline pytest suite to confirm 25/25 pass.
-  - Initialize Git repository (if desired by project owner) with `.gitignore` already in place.
   - Design and implement modular monolith backend structure, Alembic + Neon PostgreSQL migration, authentication/RBAC, macOS endpoint agent, RansomGuard, OpenAI-assisted investigation, RAG with local embeddings, ML-KEM/ML-DSA PQC layer, and React + TypeScript + Tailwind CSS Command Center.
 
 ---
 
 ## 10. Known Technical Risks
 
-- **No Git history yet:** Because `.git` is not initialized, file recovery relies on backups (`backups/vigil_baseline_2026-12-11.db`) until Git is initialized.
-- **Missing dev test dependencies:** `pytest` and `httpx` must be installed in `backend/venv` before automated regression testing can run.
+- **Local-only Git repository:** Git is initialized locally with no remote configured yet; off-machine backups are recommended once a remote is set up.
 - **Large embedded video in `site/index.html`:** `site/index.html` is ~9.79 MB due to an embedded base64 MP4 video; must be preserved carefully during future frontend work.
 - **Synthetic evaluation optimism:** As documented in `README.md` and `evaluation.json`, current ML/rule metrics reflect synthetic data and must not be treated as real-world detection accuracy.
+- **Baseline security gaps:** Fail-open `VIGIL_ADMIN_KEY`, client-supplied analyst identity, and unauthenticated read endpoints remain until the authentication/RBAC milestone.
 
 ---
 
