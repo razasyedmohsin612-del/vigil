@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../features/auth/AuthContext'
 import { apiFetch } from '../services/api'
 import type { ContainmentAction, EndpointAgentItem, ProtectedFolderItem } from '../types/api'
-import { ConfirmDialog, EmptyState, OriginBadge, StatusBadge } from '../components/ui'
+import { Banner, ConfirmDialog, EmptyState, PageHeader, StatCard, StatusBadge } from '../components/ui'
 
 export function EndpointsPage() {
   const { hasRole } = useAuth()
@@ -72,36 +72,30 @@ export function EndpointsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-white">Endpoint Monitoring &amp; RansomGuard</h1>
-        <p className="text-xs text-slate-400">
-          macOS agent uses polling-based protected-folder monitoring. Containment requires analyst approval; no automatic file deletion or process killing.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Endpoint Defense"
+        title="Endpoint Monitoring & RansomGuard"
+        subtitle="macOS agent uses polling-based protected-folder monitoring. Containment requires analyst approval; no automatic file deletion or process killing."
+      />
 
-      {error && <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>}
-      {flash && <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{flash}</div>}
+      {error && <Banner kind="error">{error}</Banner>}
+      {flash && <Banner kind="ok">{flash}</Banner>}
 
       {rgStatus && (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-4">
-            <p className="text-xs text-slate-400">Genuine Endpoint Events</p>
-            <div className="mt-1 flex items-center gap-2">
-              <span className="text-2xl font-bold text-white">{rgStatus.endpoint_events}</span>
-              <OriginBadge origin="endpoint_agent" />
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-4">
-            <p className="text-xs text-slate-400">Simulated Org Events</p>
-            <div className="mt-1 flex items-center gap-2">
-              <span className="text-2xl font-bold text-white">{rgStatus.simulated_events}</span>
-              <OriginBadge origin="simulated" />
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-4">
-            <p className="text-xs text-slate-400">Registered Agents</p>
-            <p className="mt-1 text-2xl font-bold text-aurora-cyan">{agents.length}</p>
-          </div>
+          <StatCard
+            label="Genuine Endpoint Events"
+            value={rgStatus.endpoint_events}
+            hint="origin: endpoint_agent"
+            accent="emerald"
+          />
+          <StatCard
+            label="Simulated Org Events"
+            value={rgStatus.simulated_events}
+            hint="origin: simulated"
+            accent="violet"
+          />
+          <StatCard label="Registered Agents" value={agents.length} />
         </div>
       )}
 
@@ -110,11 +104,11 @@ export function EndpointsPage() {
         {agents.length === 0 ? (
           <EmptyState title="No endpoint agents registered" description="Administrators can register macOS devices in the Administration panel." />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-obsidian-900">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-800 bg-obsidian-850 text-xs uppercase text-slate-400">
+          <div className="vigil-glass overflow-x-auto rounded-xl">
+            <table className="vigil-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3">Device Key</th>
+                  <th>Device Key</th>
                   <th className="px-4 py-3">Hostname</th>
                   <th className="px-4 py-3">OS</th>
                   <th className="px-4 py-3">Agent</th>
@@ -148,9 +142,9 @@ export function EndpointsPage() {
               placeholder="/Users/alice/Documents/Confidential"
               value={newPath}
               onChange={(e) => setNewPath(e.target.value)}
-              className="flex-1 min-w-[260px] rounded-lg border border-slate-700 bg-obsidian-900 px-3 py-2 text-sm text-white placeholder-slate-500"
+              className="vigil-input flex-1 min-w-[260px]"
             />
-            <button type="submit" className="rounded-lg bg-aurora-cyan px-4 py-2 text-xs font-semibold text-obsidian-950">
+            <button type="submit" className="vigil-btn-primary text-xs py-2">
               Add Protected Folder
             </button>
           </form>
@@ -158,11 +152,11 @@ export function EndpointsPage() {
         {folders.length === 0 ? (
           <EmptyState title="No protected folders configured" description="Add targeted folders (never '/' or system roots) for macOS agent monitoring." />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-obsidian-900">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-800 bg-obsidian-850 text-xs uppercase text-slate-400">
+          <div className="vigil-glass overflow-x-auto rounded-xl">
+            <table className="vigil-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3">Folder Path</th>
+                  <th>Folder Path</th>
                   <th className="px-4 py-3">Created By</th>
                   {isAdmin && <th className="px-4 py-3">Action</th>}
                 </tr>

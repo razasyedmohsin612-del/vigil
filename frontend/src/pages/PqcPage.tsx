@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { apiFetch } from '../services/api'
 import type { PQCKeyItem } from '../types/api'
-import { EmptyState } from '../components/ui'
+import { Banner, EmptyState, PageHeader } from '../components/ui'
 
 export function PqcPage() {
   const [keys, setKeys] = useState<PQCKeyItem[]>([])
@@ -78,12 +78,11 @@ export function PqcPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-white">Post-Quantum Cryptography Lab</h1>
-        <p className="text-xs text-slate-400">
-          Demonstrates NIST FIPS 203 (ML-KEM-768 key encapsulation) and FIPS 204 (ML-DSA-65 digital signatures).
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Cryptography"
+        title="Post-Quantum Cryptography Lab"
+        subtitle="Demonstrates NIST FIPS 203 (ML-KEM-768 key encapsulation) and FIPS 204 (ML-DSA-65 digital signatures)."
+      />
 
       <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
         <strong>Demonstration Notice:</strong> These pure-Python NIST FIPS 203/204 implementations are for architectural
@@ -91,17 +90,17 @@ export function PqcPage() {
         exposed to the browser.
       </div>
 
-      {error && <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>}
-      {demoOut && <div className="rounded-lg border border-aurora-cyan/40 bg-aurora-cyan/10 px-4 py-3 font-mono text-xs text-aurora-cyan">{demoOut}</div>}
+      {error && <Banner kind="error">{error}</Banner>}
+      {demoOut && <Banner kind="info"><span className="font-mono text-xs">{demoOut}</span></Banner>}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-4 text-xs">
+        <div className="vigil-glass rounded-xl p-4 text-xs">
           <h2 className="text-sm font-semibold text-white">ML-KEM-768 (Key Encapsulation)</h2>
           <p className="mt-1 text-slate-400">
             Establishes a shared secret key over an untrusted channel resistant to quantum Shor-algorithm attacks.
           </p>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-4 text-xs">
+        <div className="vigil-glass rounded-xl p-4 text-xs">
           <h2 className="text-sm font-semibold text-white">ML-DSA-65 (Digital Signatures)</h2>
           <p className="mt-1 text-slate-400">
             Signs and verifies security evidence, audit digests, or telemetry payloads with quantum-resistant authenticity.
@@ -109,14 +108,14 @@ export function PqcPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-5 space-y-4">
+      <div className="vigil-glass rounded-xl p-5 space-y-4">
         <form onSubmit={generate} className="flex flex-wrap gap-3 items-end">
           <div>
             <label className="block text-xs text-slate-400 mb-1">Algorithm</label>
             <select
               value={algo}
               onChange={(e) => setAlgo(e.target.value as 'ML-KEM-768' | 'ML-DSA-65')}
-              className="rounded-lg border border-slate-700 bg-obsidian-950 px-3 py-2 text-xs text-white"
+              className="vigil-input text-xs"
             >
               <option value="ML-KEM-768">ML-KEM-768</option>
               <option value="ML-DSA-65">ML-DSA-65</option>
@@ -129,7 +128,7 @@ export function PqcPage() {
               minLength={2}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-obsidian-950 px-3 py-2 text-xs text-white"
+              className="vigil-input text-xs"
             />
           </div>
           <div className="flex-1 min-w-[200px]">
@@ -137,10 +136,10 @@ export function PqcPage() {
             <input
               value={signMsg}
               onChange={(e) => setSignMsg(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-obsidian-950 px-3 py-2 text-xs text-white"
+              className="vigil-input w-full text-xs"
             />
           </div>
-          <button type="submit" className="rounded-lg bg-aurora-cyan px-4 py-2 text-xs font-semibold text-obsidian-950">
+          <button type="submit" className="vigil-btn-primary text-xs py-2">
             Generate Keypair
           </button>
         </form>
@@ -184,7 +183,7 @@ export function PqcPage() {
       </div>
 
       {ops.length > 0 && (
-        <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-5">
+        <div className="vigil-glass rounded-xl p-5">
           <h2 className="text-sm font-semibold text-white mb-3">Recent PQC Operations</h2>
           <ul className="space-y-1.5 text-xs text-slate-300">
             {ops.slice(0, 15).map((o) => (

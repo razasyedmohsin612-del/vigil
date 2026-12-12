@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import { Activity, AlertTriangle, Database, Users } from 'lucide-react'
 import { apiDownload, apiFetch } from '../services/api'
 import type { AlertItem, StatsResponse } from '../types/api'
-import { EmptyState, SeverityBadge, StatusBadge } from '../components/ui'
+import { Banner, DistBars, EmptyState, PageHeader, SeverityBadge, StatCard, StatusBadge } from '../components/ui'
 
 export function OverviewPage() {
   const [stats, setStats] = useState<StatsResponse | null>(null)
@@ -54,50 +55,46 @@ export function OverviewPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-white">Security Overview &amp; Alerts</h1>
-          <p className="text-xs text-slate-400">Real-time insider-threat and RansomGuard alert disposition</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => apiDownload('/api/export/alerts?format=csv', 'vigil-alerts.csv').catch((e) => setError(e.message))}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-aurora-cyan"
-          >
-            Export CSV
-          </button>
-          <button
-            type="button"
-            onClick={() => apiDownload('/api/export/alerts?format=json', 'vigil-alerts.json').catch((e) => setError(e.message))}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-aurora-cyan"
-          >
-            Export JSON
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Security Operations"
+        title="Security Overview & Alerts"
+        subtitle="Real-time insider-threat and RansomGuard alert disposition"
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => apiDownload('/api/export/alerts?format=csv', 'vigil-alerts.csv').catch((e) => setError(e.message))}
+              className="vigil-btn-secondary"
+            >
+              Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => apiDownload('/api/export/alerts?format=json', 'vigil-alerts.json').catch((e) => setError(e.message))}
+              className="vigil-btn-secondary"
+            >
+              Export JSON
+            </button>
+          </>
+        }
+      />
 
-      {error && <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>}
-      {flash && <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{flash}</div>}
+      {error && <Banner kind="error">{error}</Banner>}
+      {flash && <Banner kind="ok">{flash}</Banner>}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-4">
-          <p className="text-xs text-slate-400">Events Ingested</p>
-          <p className="mt-1 text-2xl font-bold text-white">{stats ? stats.events.toLocaleString() : '–'}</p>
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-4">
-          <p className="text-xs text-slate-400">User-Days Scored</p>
-          <p className="mt-1 text-2xl font-bold text-white">{stats ? stats.user_days.toLocaleString() : '–'}</p>
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-4">
-          <p className="text-xs text-slate-400">Open Alerts</p>
-          <p className="mt-1 text-2xl font-bold text-amber-300">{stats?.alerts_by_status?.open ?? 0}</p>
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-4">
-          <p className="text-xs text-slate-400">Critical Alerts</p>
-          <p className="mt-1 text-2xl font-bold text-rose-300">{stats?.alerts_by_severity?.critical ?? 0}</p>
-        </div>
+        <StatCard label="Events Ingested" value={stats ? stats.events.toLocaleString() : '–'} icon={<Database className="h-4 w-4" />} />
+        <StatCard label="User-Days Scored" value={stats ? stats.user_days.toLocaleString() : '–'} accent="blue" icon={<Users className="h-4 w-4" />} />
+        <StatCard label="Open Alerts" value={stats?.alerts_by_status?.open ?? 0} accent="amber" icon={<Activity className="h-4 w-4" />} />
+        <StatCard label="Critical Alerts" value={stats?.alerts_by_severity?.critical ?? 0} accent="rose" icon={<AlertTriangle className="h-4 w-4" />} />
       </div>
+
+      {stats && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <DistBars title="Threat Severity Distribution" data={stats.alerts_by_severity || {}} accent="rose" />
+          <DistBars title="Incident / Alert Status Mix" data={stats.alerts_by_status || {}} accent="cyan" />
+        </div>
+      )}
 
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold text-white">Alert Queue</h2>
@@ -105,7 +102,7 @@ export function OverviewPage() {
           aria-label="Filter alerts by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-obsidian-900 px-3 py-1.5 text-xs text-slate-200"
+          className="vigil-input w-auto py-1.5 text-xs"
         >
           <option value="open">Open</option>
           <option value="escalated">Escalated</option>
@@ -120,42 +117,42 @@ export function OverviewPage() {
       ) : alerts.length === 0 ? (
         <EmptyState title="No alerts match this filter" description="Ingest events or switch the status filter to inspect historical alerts." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-obsidian-900">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-800 bg-obsidian-850 text-xs uppercase text-slate-400">
+        <div className="vigil-glass overflow-x-auto rounded-xl">
+          <table className="vigil-table">
+            <thead>
               <tr>
-                <th className="px-4 py-3">Subject</th>
-                <th className="px-4 py-3">Day</th>
-                <th className="px-4 py-3">Risk</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Detection Reasons</th>
-                <th className="px-4 py-3">Disposition</th>
+                <th>Subject</th>
+                <th>Day</th>
+                <th>Risk</th>
+                <th>Status</th>
+                <th>Detection Reasons</th>
+                <th>Disposition</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody>
               {alerts.map((a) => (
-                <tr key={a.id} className="hover:bg-obsidian-850/40">
-                  <td className="px-4 py-3">
+                <tr key={a.id}>
+                  <td>
                     <div className="font-semibold text-white">{a.user_id}</div>
                     <div className="text-xs text-slate-400">{a.department || '—'}</div>
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate-300">{a.day}</td>
-                  <td className="px-4 py-3">
+                  <td className="font-mono text-xs text-slate-300">{a.day}</td>
+                  <td>
                     <SeverityBadge severity={a.severity} />
                     <div className="mt-1 font-mono text-xs text-slate-300">{a.risk_score}</div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td>
                     <StatusBadge status={a.status} />
                     {a.reviewed_by && <div className="mt-1 text-[11px] text-slate-400">by {a.reviewed_by}</div>}
                   </td>
-                  <td className="px-4 py-3">
+                  <td>
                     <ul className="list-disc pl-4 text-xs text-slate-300 space-y-0.5">
                       {a.reasons.map((r, i) => (
                         <li key={i}>{r.message}</li>
                       ))}
                     </ul>
                   </td>
-                  <td className="px-4 py-3">
+                  <td>
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
@@ -189,7 +186,7 @@ export function OverviewPage() {
 
       {reviewing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
-          <form onSubmit={submitReview} className="w-full max-w-md rounded-xl border border-slate-700 bg-obsidian-900 p-6 shadow-2xl space-y-4">
+          <form onSubmit={submitReview} className="vigil-glass w-full max-w-md rounded-xl p-6 shadow-2xl space-y-4">
             <h3 className="text-base font-semibold text-white">
               Review Alert #{reviewing.alert.id} ({reviewing.decision})
             </h3>
@@ -201,17 +198,17 @@ export function OverviewPage() {
               placeholder="Optional investigation notes..."
               value={reviewNotes}
               onChange={(e) => setReviewNotes(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-obsidian-950 p-3 text-sm text-white focus:border-aurora-cyan focus:outline-none"
+              className="vigil-input"
             />
             <div className="flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => { setReviewing(null); setReviewNotes('') }}
-                className="rounded-lg border border-slate-700 px-3.5 py-2 text-xs text-slate-300"
+                className="vigil-btn-secondary"
               >
                 Cancel
               </button>
-              <button type="submit" className="rounded-lg bg-aurora-cyan px-4 py-2 text-xs font-semibold text-obsidian-950">
+              <button type="submit" className="vigil-btn-primary text-xs py-2">
                 Submit Review
               </button>
             </div>

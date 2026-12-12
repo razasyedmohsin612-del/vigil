@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { apiFetch } from '../services/api'
 import type { CopilotResponse, IncidentDetail, IncidentItem } from '../types/api'
-import { EmptyState, OriginBadge, SeverityBadge, StatusBadge } from '../components/ui'
+import { Banner, EmptyState, OriginBadge, PageHeader, SeverityBadge, StatusBadge } from '../components/ui'
 
 export function IncidentsPage() {
   const [items, setItems] = useState<IncidentItem[]>([])
@@ -148,34 +148,31 @@ export function IncidentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-white">Incidents &amp; Threat Correlation</h1>
-          <p className="text-xs text-slate-400">Deterministic alert clustering, timelines, and analyst-approved containment ({total} total)</p>
-        </div>
-        <button
-          type="button"
-          onClick={runCorrelation}
-          className="rounded-lg bg-aurora-cyan px-4 py-2 text-xs font-semibold text-obsidian-950 hover:bg-cyan-300"
-        >
-          Correlate Open Alerts
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Investigation"
+        title="Incidents & Threat Correlation"
+        subtitle={`Deterministic alert clustering, timelines, and analyst-approved containment (${total} total)`}
+        actions={
+          <button type="button" onClick={runCorrelation} className="vigil-btn-primary text-xs py-2">
+            Correlate Open Alerts
+          </button>
+        }
+      />
 
-      {error && <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>}
-      {flash && <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{flash}</div>}
+      {error && <Banner kind="error">{error}</Banner>}
+      {flash && <Banner kind="ok">{flash}</Banner>}
 
       <div className="flex flex-wrap gap-3">
         <input
           placeholder="Search key, title, subject…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-obsidian-900 px-3 py-1.5 text-sm text-white placeholder-slate-500"
+          className="vigil-input max-w-xs py-1.5"
         />
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-obsidian-900 px-3 py-1.5 text-xs text-slate-200"
+          className="vigil-input w-auto py-1.5 text-xs"
         >
           <option value="">All statuses</option>
           <option value="new">New</option>
@@ -187,7 +184,7 @@ export function IncidentsPage() {
         <select
           value={sevFilter}
           onChange={(e) => setSevFilter(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-obsidian-900 px-3 py-1.5 text-xs text-slate-200"
+          className="vigil-input w-auto py-1.5 text-xs"
         >
           <option value="">All severities</option>
           <option value="critical">Critical</option>
@@ -202,9 +199,9 @@ export function IncidentsPage() {
       ) : items.length === 0 ? (
         <EmptyState title="No incidents found" description="Click 'Correlate Open Alerts' to cluster open alerts into incidents." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-obsidian-900">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-800 bg-obsidian-850 text-xs uppercase text-slate-400">
+        <div className="vigil-glass overflow-x-auto rounded-xl">
+          <table className="vigil-table">
+            <thead>
               <tr>
                 <th className="px-4 py-3">Key</th>
                 <th className="px-4 py-3">Title</th>
@@ -235,7 +232,7 @@ export function IncidentsPage() {
       )}
 
       {detail && (
-        <div className="rounded-xl border border-slate-700 bg-obsidian-900 p-6 space-y-6">
+        <div className="vigil-glass rounded-xl p-6 space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-4">
             <div>
               <p className="font-mono text-xs text-aurora-cyan">{detail.incident.incident_key}</p>

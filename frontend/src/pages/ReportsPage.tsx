@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { apiDownload, apiFetch } from '../services/api'
 import type { AuditEntry, StatsResponse } from '../types/api'
-import { EmptyState } from '../components/ui'
+import { Banner, EmptyState, PageHeader, StatCard } from '../components/ui'
 
 interface EvalData {
   dataset: { user_days: number; malicious_user_days: number }
@@ -36,43 +36,51 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-white">Reports &amp; Audit Trail</h1>
-          <p className="text-xs text-slate-400">Model evaluation, operational statistics, and immutable analyst audit log</p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => apiDownload('/api/export/alerts?format=csv', 'vigil-alerts.csv').catch((e) => setError(e.message))}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-aurora-cyan"
-          >
-            Export Alerts CSV
-          </button>
-          <button
-            type="button"
-            onClick={() => apiDownload('/api/export/alerts?format=json', 'vigil-alerts.json').catch((e) => setError(e.message))}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-aurora-cyan"
-          >
-            Export Alerts JSON
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Governance"
+        title="Reports & Audit Trail"
+        subtitle="Model evaluation, operational statistics, and immutable analyst audit log"
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => apiDownload('/api/export/alerts?format=csv', 'vigil-alerts.csv').catch((e) => setError(e.message))}
+              className="vigil-btn-secondary"
+            >
+              Export Alerts CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => apiDownload('/api/export/alerts?format=json', 'vigil-alerts.json').catch((e) => setError(e.message))}
+              className="vigil-btn-secondary"
+            >
+              Export Alerts JSON
+            </button>
+          </>
+        }
+      />
 
-      {error && <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</div>}
+      {error && <Banner kind="error">{error}</Banner>}
 
       {stats && (
-        <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-5 text-xs">
-          <h2 className="text-sm font-semibold text-white mb-2">Operational Summary</h2>
-          <p className="text-slate-300">
-            Total events: <strong>{stats.events}</strong> · User-days scored: <strong>{stats.user_days}</strong> · Alerts by status:{' '}
-            <code>{JSON.stringify(stats.alerts_by_status)}</code>
-          </p>
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+            <StatCard label="Total events" value={stats.events.toLocaleString()} />
+            <StatCard label="User-days scored" value={stats.user_days.toLocaleString()} accent="blue" />
+            <StatCard label="Open alerts" value={stats.alerts_by_status?.open ?? 0} accent="amber" />
+          </div>
+          <div className="vigil-glass rounded-xl p-5 text-xs">
+            <h2 className="text-sm font-semibold text-white mb-2">Operational Summary</h2>
+            <p className="text-slate-300">
+              Total events: <strong>{stats.events}</strong> · User-days scored: <strong>{stats.user_days}</strong> · Alerts by status:{' '}
+              <code>{JSON.stringify(stats.alerts_by_status)}</code>
+            </p>
+          </div>
+        </>
       )}
 
       {evalData && (
-        <div className="rounded-xl border border-slate-800 bg-obsidian-900 p-5 space-y-3 text-xs">
+        <div className="vigil-glass rounded-xl p-5 space-y-3 text-xs">
           <h2 className="text-sm font-semibold text-white">Detection Model Evaluation</h2>
           <p className="text-slate-400">{evalData.dataset.user_days} user-days ({evalData.dataset.malicious_user_days} malicious). {evalData.protocol}</p>
           <div className="overflow-x-auto">
@@ -117,7 +125,7 @@ export function ReportsPage() {
         {audit.length === 0 ? (
           <EmptyState title="No audit entries yet" description="Analyst and administrator actions will appear here." />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-obsidian-900">
+          <div className="vigil-glass overflow-x-auto rounded-xl">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-800 bg-obsidian-850 text-slate-400 uppercase">
                 <tr>

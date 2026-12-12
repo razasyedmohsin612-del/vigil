@@ -138,4 +138,83 @@ describe('VIGIL React Command Center', () => {
     })
     expect(screen.queryByText('Administration')).not.toBeInTheDocument()
   })
+
+  it('renders Meet Our Team and submits Contact Us form to /api/contact', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/api/auth/me')) return jsonResponse({ detail: 'Auth required' }, 401)
+      if (url.endsWith('/api/contact')) return jsonResponse({ ok: true, message: 'Message received.' }, 201)
+      return jsonResponse({}, 404)
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Syed Mohsin Raza')).toBeInTheDocument()
+    expect(screen.getByText('Hareeza Fatima')).toBeInTheDocument()
+    expect(screen.getByText('Maryiam Shahid')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/^Name$/i), { target: { value: 'Jane Doe' } })
+    fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: 'jane@corp.com' } })
+    fireEvent.change(screen.getByLabelText(/^Subject$/i), { target: { value: 'Security Review' } })
+    fireEvent.change(screen.getByLabelText(/^Message$/i), { target: { value: 'Requesting an enterprise SOC walkthrough.' } })
+    fireEvent.click(screen.getByRole('button', { name: /Send Message/i }))
+
+    expect(await screen.findByText('Message received.')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/contact',
+      expect.objectContaining({ method: 'POST', credentials: 'include' }),
+    )
+  })
+
+  it('toggles password visibility on LoginPage and renders AI Copilot companion for analysts', async () => {
+    const analyst = {
+      id: 2,
+      organization_id: 1,
+      subject_id: null,
+      email: 'analyst@example.com',
+      full_name: 'SOC Analyst',
+      role: 'security_analyst',
+      is_active: true,
+      created_at: '2026-12-11T00:00:00',
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/api/auth/me')) return jsonResponse(analyst)
+      if (url.endsWith('/api/copilot/status')) return jsonResponse({ configured: false, model: 'gpt-4o-mini', max_output_tokens: 600 })
+      if (url.endsWith('/api/knowledge/documents')) return jsonResponse([])
+      return jsonResponse({}, 404)
+    })
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/app/copilot']}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/AI Security Copilot & RAG Knowledge Base/i)).toBeInTheDocument()
+    expect(screen.getByText(/VIGIL Companion/i)).toBeInTheDocument()
+    unmount()
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse({ detail: 'Auth required' }, 401))
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+
+    const pwInput = await screen.findByLabelText(/Password/i)
+    expect(pwInput).toHaveAttribute('type', 'password')
+    fireEvent.click(screen.getByRole('button', { name: /Show characters/i }))
+    expect(pwInput).toHaveAttribute('type', 'text')
+  })
 })
