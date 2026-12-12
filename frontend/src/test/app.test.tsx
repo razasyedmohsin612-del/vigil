@@ -250,4 +250,71 @@ describe('VIGIL React Command Center', () => {
     expect(store['vigil-theme']).toBe('light')
     expect(screen.getByRole('button', { name: /Switch to Dark Mode/i })).toBeInTheDocument()
   })
+
+  it('supports custom FileUpload selection, drag-and-drop, clear, validation, and Knowledge Base upload', async () => {
+    const analyst = {
+      id: 2,
+      organization_id: 1,
+      subject_id: null,
+      email: 'analyst@example.com',
+      full_name: 'SOC Analyst',
+      role: 'security_analyst',
+      is_active: true,
+      created_at: '2026-12-11T00:00:00',
+    }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/api/auth/me')) return jsonResponse(analyst)
+      if (url.endsWith('/api/copilot/status')) return jsonResponse({ configured: false, model: 'gpt-4o-mini', max_output_tokens: 600 })
+      if (url.endsWith('/api/knowledge/documents')) return jsonResponse([])
+      return jsonResponse({}, 404)
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/app/copilot']}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+
+    const fileInput = (await screen.findByLabelText(/File \(\.txt, \.md, \.pdf\)/i)) as HTMLInputElement
+    expect(fileInput.className).toContain('sr-only')
+
+    // Reject invalid extension
+    const badFile = new File(['bad'], 'malware.exe', { type: 'application/octet-stream' })
+    fireEvent.change(fileInput, { target: { files: [badFile] } })
+    expect(await screen.findByText(/Unsupported file type/i)).toBeInTheDocument()
+
+    // Accept .txt, .md, and .pdf
+    for (const [name, mime] of [
+      ['notes.txt', 'text/plain'],
+      ['playbook.md', 'text/markdown'],
+      ['policy.pdf', 'application/pdf'],
+    ] as const) {
+      const f = new File(['content'], name, { type: mime })
+      fireEvent.change(fileInput, { target: { files: [f] } })
+      expect(await screen.findByText(name)).toBeInTheDocument()
+    }
+
+    // Clear selected file
+    fireEvent.click(screen.getByRole('button', { name: /Remove selected file/i }))
+    expect(screen.queryByText('policy.pdf')).not.toBeInTheDocument()
+
+    // Drag and drop a .md file and upload
+    const dropped = new File(['# Ransomware Runbook'], 'runbook.md', { type: 'text/markdown' })
+    const dropZone = screen.getByRole('button', { name: /Browse Files/i }).parentElement!
+    fireEvent.drop(dropZone, { dataTransfer: { files: [dropped] } })
+    expect(await screen.findByText('runbook.md')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByPlaceholderText('Incident Playbook'), { target: { value: 'Ransomware Runbook' } })
+    fireEvent.click(screen.getByRole('button', { name: /Upload & Index/i }))
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/knowledge/documents',
+        expect.objectContaining({ method: 'POST', credentials: 'include' }),
+      )
+    })
+  })
 })

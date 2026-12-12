@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { apiFetch } from '../services/api'
 import type { CopilotResponse, EvidenceRef, KnowledgeDoc } from '../types/api'
 import { Banner, ConfirmDialog, CustomSelect, EmptyState, PageHeader, StatusBadge } from '../components/ui'
+import { FileUpload } from '../components/FileUpload'
 import { VigilRobot } from '../components/VigilRobot'
 
 const SUGGESTIONS = [
@@ -372,16 +373,11 @@ export function CopilotPage() {
               ]}
             />
           </div>
-          <div>
-            <label className="block text-xs text-slate-400 mb-1">File (.txt, .md, .pdf)</label>
-            <input
-              required
-              type="file"
-              accept=".txt,.md,.pdf"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
-              className="text-xs text-slate-300"
-            />
-          </div>
+          <FileUpload
+            file={file}
+            onChange={setFile}
+            required
+          />
           <button type="submit" className="vigil-btn-primary text-xs py-2">
             Upload &amp; Index
           </button>
