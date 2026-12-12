@@ -2,6 +2,7 @@ import React from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from '../components/ProtectedRoute'
 import { AuthProvider } from '../features/auth/AuthContext'
+import { ThemeProvider } from '../features/theme/ThemeContext'
 import { CommandLayout } from '../layouts/CommandLayout'
 import { AdminPage } from '../pages/AdminPage'
 import { CopilotPage } from '../pages/CopilotPage'
@@ -97,10 +98,12 @@ export function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   )
 }

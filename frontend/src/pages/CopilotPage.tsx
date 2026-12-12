@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { apiFetch } from '../services/api'
 import type { CopilotResponse, EvidenceRef, KnowledgeDoc } from '../types/api'
-import { Banner, ConfirmDialog, EmptyState, PageHeader, StatusBadge } from '../components/ui'
+import { Banner, ConfirmDialog, CustomSelect, EmptyState, PageHeader, StatusBadge } from '../components/ui'
 import { VigilRobot } from '../components/VigilRobot'
 
 const SUGGESTIONS = [
@@ -359,15 +359,18 @@ export function CopilotPage() {
           </div>
           <div>
             <label className="block text-xs text-slate-400 mb-1">Category</label>
-            <select
+            <CustomSelect
+              ariaLabel="Document category"
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="vigil-input"
-            >
-              <option value="policy">policy</option>
-              <option value="playbook">playbook</option>
-              <option value="standard">standard</option>
-            </select>
+              onChange={setCategory}
+              size="xs"
+              className="w-full"
+              options={[
+                { value: 'policy', label: 'policy' },
+                { value: 'playbook', label: 'playbook' },
+                { value: 'standard', label: 'standard' },
+              ]}
+            />
           </div>
           <div>
             <label className="block text-xs text-slate-400 mb-1">File (.txt, .md, .pdf)</label>

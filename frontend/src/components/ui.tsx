@@ -1,4 +1,6 @@
-import React from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
+import { Check, ChevronDown, Moon, Sun } from 'lucide-react'
+import { useTheme } from '../features/theme/ThemeContext'
 
 const SEV_STYLES: Record<string, string> = {
   critical: 'bg-rose-500/15 text-rose-300 border-rose-500/40 shadow-[0_0_12px_rgba(244,63,94,0.16)]',
@@ -241,6 +243,172 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+export function ThemeToggle({ className = '' }: { className?: string }) {
+  const { theme, toggleTheme } = useTheme()
+  const isDark = theme === 'dark'
+  const label = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      title={label}
+      aria-label={label}
+      className={`group relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700/80 bg-obsidian-900/80 text-slate-300 transition-all duration-200 hover:border-aurora-cyan/60 hover:text-aurora-cyan active:scale-95 ${className}`}
+    >
+      {isDark ? (
+        <Sun className="h-4 w-4 transition-transform duration-200 group-hover:rotate-12" />
+      ) : (
+        <Moon className="h-4 w-4 transition-transform duration-200 group-hover:-rotate-12" />
+      )}
+      <span className="pointer-events-none absolute -bottom-8 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-slate-700/80 bg-obsidian-900 px-2 py-0.5 text-[10px] font-medium text-slate-200 shadow-lg group-hover:block">
+        {label}
+      </span>
+    </button>
+  )
+}
+
+export interface SelectOption {
+  value: string
+  label: string
+}
+
+export function CustomSelect({
+  value,
+  onChange,
+  options,
+  ariaLabel,
+  className = '',
+  size = 'sm',
+}: {
+  value: string
+  onChange: (value: string) => void
+  options: SelectOption[]
+  ariaLabel?: string
+  className?: string
+  size?: 'xs' | 'sm'
+}) {
+  const [open, setOpen] = useState(false)
+  const [activeIdx, setActiveIdx] = useState(() => Math.max(0, options.findIndex((o) => o.value === value)))
+  const rootRef = useRef<HTMLDivElement>(null)
+  const listId = useId()
+
+  const selected = options.find((o) => o.value === value) || options[0]
+
+  useEffect(() => {
+    function onDocClick(e: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    if (open) {
+      document.addEventListener('mousedown', onDocClick)
+      return () => document.removeEventListener('mousedown', onDocClick)
+    }
+  }, [open])
+
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Escape') {
+      setOpen(false)
+      return
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      if (!open) {
+        setOpen(true)
+        setActiveIdx(Math.max(0, options.findIndex((o) => o.value === value)))
+      } else {
+        setActiveIdx((i) => (i + 1) % options.length)
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (!open) {
+        setOpen(true)
+      } else {
+        setActiveIdx((i) => (i - 1 + options.length) % options.length)
+      }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      if (!open) {
+        setOpen(true)
+      } else if (options[activeIdx]) {
+        onChange(options[activeIdx].value)
+        setOpen(false)
+      }
+    }
+  }
+
+  return (
+    <div ref={rootRef} className={`relative inline-block ${className}`}>
+      <button
+        type="button"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-haspopup="listbox"
+        aria-label={ariaLabel}
+        onKeyDown={handleKeyDown}
+        onClick={() => setOpen((o) => !o)}
+        className={`vigil-input flex items-center justify-between gap-2.5 text-left ${
+          size === 'xs' ? 'py-1.5 text-xs' : 'py-2 text-xs sm:text-sm'
+        }`}
+      >
+        <span className="truncate">{selected?.label ?? 'Select…'}</span>
+        <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150 ${open ? 'rotate-180 text-aurora-cyan' : ''}`} />
+      </button>
+
+      {open && (
+        <ul
+          id={listId}
+          role="listbox"
+          className="vigil-glass absolute left-0 z-50 mt-1.5 max-h-60 min-w-full w-max overflow-y-auto rounded-xl p-1 shadow-2xl"
+          style={{ backgroundColor: 'var(--vigil-surface-solid)' }}
+        >
+          {options.map((opt, idx) => {
+            const isSelected = opt.value === value
+            const isActive = idx === activeIdx
+            return (
+              <li
+                key={opt.value}
+                role="option"
+                aria-selected={isSelected}
+                onMouseEnter={() => setActiveIdx(idx)}
+                onClick={() => {
+                  onChange(opt.value)
+                  setOpen(false)
+                }}
+                className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-xs transition-colors ${
+                  isSelected
+                    ? 'bg-cyan-400/15 font-semibold text-aurora-cyan'
+                    : isActive
+                    ? 'bg-slate-500/15 text-white'
+                    : 'text-slate-300 hover:bg-slate-500/10'
+                }`}
+              >
+                <span>{opt.label}</span>
+                {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-aurora-cyan" />}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+export function LoadingSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div className="vigil-glass rounded-2xl p-5 space-y-3" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div
+          key={i}
+          className="h-4 animate-pulse rounded-lg bg-slate-700/30"
+          style={{ width: `${92 - i * 11}%` }}
+        />
+      ))}
     </div>
   )
 }

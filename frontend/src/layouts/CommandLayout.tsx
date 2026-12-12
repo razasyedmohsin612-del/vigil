@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '../features/auth/AuthContext'
+import { ThemeToggle } from '../components/ui'
 import type { Role } from '../types/api'
 
 interface NavItem {
@@ -224,6 +225,7 @@ export function CommandLayout() {
           </div>
           <div className="flex items-center gap-3 text-xs text-slate-400">
             <span className="hidden sm:inline">Org #{user?.organization_id}</span>
+            <ThemeToggle />
             <Link to="/" className="text-slate-300 hover:text-aurora-cyan">
               Public Site
             </Link>

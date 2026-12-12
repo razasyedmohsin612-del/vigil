@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { apiFetch } from '../services/api'
 import type { CopilotResponse, IncidentDetail, IncidentItem } from '../types/api'
-import { Banner, EmptyState, OriginBadge, PageHeader, SeverityBadge, StatusBadge } from '../components/ui'
+import { Banner, CustomSelect, EmptyState, OriginBadge, PageHeader, SeverityBadge, StatusBadge } from '../components/ui'
 
 export function IncidentsPage() {
   const [items, setItems] = useState<IncidentItem[]>([])
@@ -169,29 +169,33 @@ export function IncidentsPage() {
           onChange={(e) => setQ(e.target.value)}
           className="vigil-input max-w-xs py-1.5"
         />
-        <select
+        <CustomSelect
+          ariaLabel="Filter incidents by status"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="vigil-input w-auto py-1.5 text-xs"
-        >
-          <option value="">All statuses</option>
-          <option value="new">New</option>
-          <option value="investigating">Investigating</option>
-          <option value="contained">Contained</option>
-          <option value="resolved">Resolved</option>
-          <option value="closed">Closed</option>
-        </select>
-        <select
+          onChange={setStatusFilter}
+          size="xs"
+          options={[
+            { value: '', label: 'All statuses' },
+            { value: 'new', label: 'New' },
+            { value: 'investigating', label: 'Investigating' },
+            { value: 'contained', label: 'Contained' },
+            { value: 'resolved', label: 'Resolved' },
+            { value: 'closed', label: 'Closed' },
+          ]}
+        />
+        <CustomSelect
+          ariaLabel="Filter incidents by severity"
           value={sevFilter}
-          onChange={(e) => setSevFilter(e.target.value)}
-          className="vigil-input w-auto py-1.5 text-xs"
-        >
-          <option value="">All severities</option>
-          <option value="critical">Critical</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
-        </select>
+          onChange={setSevFilter}
+          size="xs"
+          options={[
+            { value: '', label: 'All severities' },
+            { value: 'critical', label: 'Critical' },
+            { value: 'high', label: 'High' },
+            { value: 'medium', label: 'Medium' },
+            { value: 'low', label: 'Low' },
+          ]}
+        />
       </div>
 
       {loading ? (
@@ -259,30 +263,36 @@ export function IncidentsPage() {
           <form onSubmit={saveIncidentUpdate} className="grid gap-3 sm:grid-cols-4 items-end">
             <div>
               <label className="block text-xs text-slate-400 mb-1">Status</label>
-              <select
+              <CustomSelect
+                ariaLabel="Incident status"
                 value={editState.status}
-                onChange={(e) => setEditState({ ...editState, status: e.target.value })}
-                className="w-full rounded-lg border border-slate-700 bg-obsidian-950 px-3 py-2 text-xs text-white"
-              >
-                <option value="new">new</option>
-                <option value="investigating">investigating</option>
-                <option value="contained">contained</option>
-                <option value="resolved">resolved</option>
-                <option value="closed">closed</option>
-              </select>
+                onChange={(v) => setEditState({ ...editState, status: v })}
+                size="xs"
+                className="w-full"
+                options={[
+                  { value: 'new', label: 'new' },
+                  { value: 'investigating', label: 'investigating' },
+                  { value: 'contained', label: 'contained' },
+                  { value: 'resolved', label: 'resolved' },
+                  { value: 'closed', label: 'closed' },
+                ]}
+              />
             </div>
             <div>
               <label className="block text-xs text-slate-400 mb-1">Severity</label>
-              <select
+              <CustomSelect
+                ariaLabel="Incident severity"
                 value={editState.severity}
-                onChange={(e) => setEditState({ ...editState, severity: e.target.value })}
-                className="w-full rounded-lg border border-slate-700 bg-obsidian-950 px-3 py-2 text-xs text-white"
-              >
-                <option value="critical">critical</option>
-                <option value="high">high</option>
-                <option value="medium">medium</option>
-                <option value="low">low</option>
-              </select>
+                onChange={(v) => setEditState({ ...editState, severity: v })}
+                size="xs"
+                className="w-full"
+                options={[
+                  { value: 'critical', label: 'critical' },
+                  { value: 'high', label: 'high' },
+                  { value: 'medium', label: 'medium' },
+                  { value: 'low', label: 'low' },
+                ]}
+              />
             </div>
             <div>
               <label className="block text-xs text-slate-400 mb-1">Assign analyst (email)</label>
@@ -291,7 +301,7 @@ export function IncidentsPage() {
                 value={editState.assigned_to}
                 onChange={(e) => setEditState({ ...editState, assigned_to: e.target.value })}
                 placeholder="analyst@company.com"
-                className="w-full rounded-lg border border-slate-700 bg-obsidian-950 px-3 py-2 text-xs text-white"
+                className="vigil-input py-1.5 text-xs"
               />
             </div>
             <button type="submit" className="rounded-lg bg-aurora-cyan px-4 py-2 text-xs font-semibold text-obsidian-950">
@@ -374,25 +384,27 @@ export function IncidentsPage() {
             </ul>
 
             <form onSubmit={addNote} className="mt-4 flex flex-wrap gap-2">
-              <select
+              <CustomSelect
+                ariaLabel="Note type"
                 value={noteForm.note_type}
-                onChange={(e) => setNoteForm({ ...noteForm, note_type: e.target.value })}
-                className="rounded-lg border border-slate-700 bg-obsidian-950 px-3 py-2 text-xs text-white"
-              >
-                <option value="finding">finding</option>
-                <option value="evidence">evidence</option>
-                <option value="decision">decision</option>
-                <option value="note">note</option>
-              </select>
+                onChange={(v) => setNoteForm({ ...noteForm, note_type: v })}
+                size="xs"
+                options={[
+                  { value: 'finding', label: 'finding' },
+                  { value: 'evidence', label: 'evidence' },
+                  { value: 'decision', label: 'decision' },
+                  { value: 'note', label: 'note' },
+                ]}
+              />
               <input
                 required
                 minLength={2}
                 placeholder="Add investigation note…"
                 value={noteForm.content}
                 onChange={(e) => setNoteForm({ ...noteForm, content: e.target.value })}
-                className="flex-1 min-w-[200px] rounded-lg border border-slate-700 bg-obsidian-950 px-3 py-2 text-xs text-white"
+                className="vigil-input flex-1 min-w-[200px] py-1.5 text-xs"
               />
-              <button type="submit" className="rounded-lg border border-slate-600 px-3.5 py-2 text-xs font-medium text-white hover:border-aurora-cyan">
+              <button type="submit" className="vigil-btn-secondary">
                 Add Note
               </button>
             </form>

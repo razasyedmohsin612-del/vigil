@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { Activity, AlertTriangle, Database, Users } from 'lucide-react'
 import { apiDownload, apiFetch } from '../services/api'
 import type { AlertItem, StatsResponse } from '../types/api'
-import { Banner, DistBars, EmptyState, PageHeader, SeverityBadge, StatCard, StatusBadge } from '../components/ui'
+import { Banner, CustomSelect, DistBars, EmptyState, PageHeader, SeverityBadge, StatCard, StatusBadge } from '../components/ui'
 
 export function OverviewPage() {
   const [stats, setStats] = useState<StatsResponse | null>(null)
@@ -98,18 +98,19 @@ export function OverviewPage() {
 
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold text-white">Alert Queue</h2>
-        <select
-          aria-label="Filter alerts by status"
+        <CustomSelect
+          ariaLabel="Filter alerts by status"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="vigil-input w-auto py-1.5 text-xs"
-        >
-          <option value="open">Open</option>
-          <option value="escalated">Escalated</option>
-          <option value="approved">Approved</option>
-          <option value="dismissed">Dismissed</option>
-          <option value="">All statuses</option>
-        </select>
+          onChange={setStatusFilter}
+          size="xs"
+          options={[
+            { value: 'open', label: 'Open' },
+            { value: 'escalated', label: 'Escalated' },
+            { value: 'approved', label: 'Approved' },
+            { value: 'dismissed', label: 'Dismissed' },
+            { value: '', label: 'All statuses' },
+          ]}
+        />
       </div>
 
       {loading ? (

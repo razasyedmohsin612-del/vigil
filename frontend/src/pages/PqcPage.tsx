@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { apiFetch } from '../services/api'
 import type { PQCKeyItem } from '../types/api'
-import { Banner, EmptyState, PageHeader } from '../components/ui'
+import { Banner, CustomSelect, EmptyState, PageHeader } from '../components/ui'
 
 export function PqcPage() {
   const [keys, setKeys] = useState<PQCKeyItem[]>([])
@@ -112,14 +112,16 @@ export function PqcPage() {
         <form onSubmit={generate} className="flex flex-wrap gap-3 items-end">
           <div>
             <label className="block text-xs text-slate-400 mb-1">Algorithm</label>
-            <select
+            <CustomSelect
+              ariaLabel="PQC algorithm"
               value={algo}
-              onChange={(e) => setAlgo(e.target.value as 'ML-KEM-768' | 'ML-DSA-65')}
-              className="vigil-input text-xs"
-            >
-              <option value="ML-KEM-768">ML-KEM-768</option>
-              <option value="ML-DSA-65">ML-DSA-65</option>
-            </select>
+              onChange={(v) => setAlgo(v as 'ML-KEM-768' | 'ML-DSA-65')}
+              size="xs"
+              options={[
+                { value: 'ML-KEM-768', label: 'ML-KEM-768' },
+                { value: 'ML-DSA-65', label: 'ML-DSA-65' },
+              ]}
+            />
           </div>
           <div>
             <label className="block text-xs text-slate-400 mb-1">Key Label</label>

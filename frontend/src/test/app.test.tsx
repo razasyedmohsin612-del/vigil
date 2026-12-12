@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 import { AuthProvider } from '../features/auth/AuthContext'
+import { ThemeProvider } from '../features/theme/ThemeContext'
 import { AppRoutes } from '../app/App'
 import { apiFetch, ApiError } from '../services/api'
 
@@ -214,7 +215,39 @@ describe('VIGIL React Command Center', () => {
 
     const pwInput = await screen.findByLabelText(/Password/i)
     expect(pwInput).toHaveAttribute('type', 'password')
+    expect(pwInput.className).toContain('pl-11')
+    expect(screen.getByLabelText(/Work email/i).className).toContain('pl-11')
     fireEvent.click(screen.getByRole('button', { name: /Show characters/i }))
     expect(pwInput).toHaveAttribute('type', 'text')
+  })
+
+  it('switches between dark and light themes and persists to localStorage', async () => {
+    const store: Record<string, string> = {}
+    const storageMock = {
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => { store[k] = v },
+      removeItem: (k: string) => { delete store[k] },
+    }
+    Object.defineProperty(window, 'localStorage', { value: storageMock, configurable: true })
+    document.documentElement.setAttribute('data-theme', 'dark')
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ detail: 'Auth required' }, 401))
+
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/login']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </ThemeProvider>,
+    )
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    const toggle = await screen.findByRole('button', { name: /Switch to Light Mode/i })
+    fireEvent.click(toggle)
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    expect(store['vigil-theme']).toBe('light')
+    expect(screen.getByRole('button', { name: /Switch to Dark Mode/i })).toBeInTheDocument()
   })
 })

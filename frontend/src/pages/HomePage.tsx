@@ -15,6 +15,7 @@ import {
   UserCheck,
 } from 'lucide-react'
 import { CyberNetworkBackground } from '../components/CyberBackground'
+import { ThemeToggle } from '../components/ui'
 import { apiFetch } from '../services/api'
 
 const CAPABILITIES = [
@@ -127,7 +128,8 @@ export function HomePage() {
             <a href="#contact" className="transition-colors hover:text-aurora-cyan">Contact Us</a>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <ThemeToggle />
             <button
               type="button"
               className="md:hidden rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300"

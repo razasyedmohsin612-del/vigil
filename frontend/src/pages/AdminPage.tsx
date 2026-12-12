@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../features/auth/AuthContext'
 import { apiFetch } from '../services/api'
 import type { DeviceItem, Organization, Role, User } from '../types/api'
-import { Banner, PageHeader } from '../components/ui'
+import { Banner, CustomSelect, PageHeader } from '../components/ui'
 
 interface ContactRow {
   id: number
@@ -139,11 +139,17 @@ export function AdminPage() {
           <input required type="email" placeholder="user@company.com" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} className="vigil-input text-xs" />
           <input required minLength={2} placeholder="Full Name" value={userForm.full_name} onChange={(e) => setUserForm({ ...userForm, full_name: e.target.value })} className="vigil-input text-xs" />
           <input required minLength={12} type="password" placeholder="Password (min 12 chars)" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} className="vigil-input text-xs" />
-          <select value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value as Role })} className="vigil-input text-xs">
-            <option value="security_analyst">Security Analyst</option>
-            <option value="employee">Employee</option>
-            <option value="administrator">Administrator</option>
-          </select>
+          <CustomSelect
+            ariaLabel="User role"
+            value={userForm.role}
+            onChange={(v) => setUserForm({ ...userForm, role: v as Role })}
+            size="xs"
+            options={[
+              { value: 'security_analyst', label: 'Security Analyst' },
+              { value: 'employee', label: 'Employee' },
+              { value: 'administrator', label: 'Administrator' },
+            ]}
+          />
           <button type="submit" className="vigil-btn-primary text-xs py-2">Provision User</button>
         </form>
 

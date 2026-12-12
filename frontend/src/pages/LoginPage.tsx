@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react'
 import { CyberNetworkBackground } from '../components/CyberBackground'
+import { ThemeToggle } from '../components/ui'
 import { ShieldEmblem } from '../components/VigilRobot'
 import { useAuth } from '../features/auth/AuthContext'
 import { ApiError } from '../services/api'
@@ -53,13 +54,16 @@ export function LoginPage() {
           <img src="/assets/vigil-logo.png" alt="VIGIL logo" className="h-8 w-8 rounded-lg object-contain" />
           <span className="font-display text-lg font-bold tracking-tight">VIGIL</span>
         </Link>
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-obsidian-900/40 px-3 py-1.5 text-xs text-slate-300 backdrop-blur hover:border-cyan-400/40 hover:text-white"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Public Site
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <ThemeToggle />
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/60 bg-obsidian-900/40 px-3 py-1.5 text-xs text-slate-300 backdrop-blur hover:border-cyan-400/40 hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Public Site
+          </Link>
+        </div>
       </div>
 
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-12">
@@ -97,7 +101,7 @@ export function LoginPage() {
                   Work email
                 </label>
                 <div className="relative mt-1.5">
-                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
                     id="login-email"
                     type="email"
@@ -106,7 +110,7 @@ export function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="analyst@company.com"
-                    className="vigil-input pl-10"
+                    className="vigil-input pl-11 pr-4"
                   />
                 </div>
               </div>
@@ -116,7 +120,7 @@ export function LoginPage() {
                   Password
                 </label>
                 <div className="relative mt-1.5">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
@@ -125,13 +129,13 @@ export function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password"
-                    className="vigil-input px-10"
+                    className="vigil-input pl-11 pr-11"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide characters' : 'Show characters'}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition-colors hover:text-aurora-cyan"
+                    className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-400 transition-colors hover:text-aurora-cyan"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -147,7 +151,7 @@ export function LoginPage() {
               <button type="submit" disabled={submitting} className="vigil-btn-primary w-full py-2.5">
                 {submitting ? (
                   <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-obsidian-950 border-t-transparent" />
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
                     Authenticating…
                   </>
                 ) : (
