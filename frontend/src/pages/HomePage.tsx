@@ -82,7 +82,7 @@ const TEAM_MEMBERS = [
 ]
 
 export function HomePage() {
-  const [form, setForm] = useState({ name: '', email: '', company: '', subject: '', message: '' })
+  const [form, setForm] = useState({ name: '', email: '', company: '', subject: '', message: '', website: '' })
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [navOpen, setNavOpen] = useState(false)
@@ -97,7 +97,7 @@ export function HomePage() {
         body: JSON.stringify(form),
       })
       setStatus({ ok: true, text: res.message })
-      setForm({ name: '', email: '', company: '', subject: '', message: '' })
+      setForm({ name: '', email: '', company: '', subject: '', message: '', website: '' })
     } catch (err) {
       setStatus({ ok: false, text: err instanceof Error ? err.message : 'Submission failed' })
     } finally {
@@ -356,6 +356,19 @@ export function HomePage() {
             </p>
 
             <form onSubmit={handleContact} className="mt-6 space-y-4">
+              {/* Honeypot field for basic bot protection */}
+              <div className="sr-only" aria-hidden="true">
+                <label htmlFor="contact-website">Website</label>
+                <input
+                  id="contact-website"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={form.website}
+                  onChange={(e) => setForm({ ...form, website: e.target.value })}
+                />
+              </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="contact-name" className="block text-xs font-medium text-slate-300 mb-1.5">

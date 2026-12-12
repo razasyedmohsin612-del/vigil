@@ -208,3 +208,27 @@ export interface EmployeeSelfView {
   subject: { subject_key: string; display_name: string; department: string; role: string } | null
   devices: Array<{ device_key: string; hostname: string; os_name: string; os_version: string }>
 }
+
+export interface ContactMessageItem {
+  id: number
+  at: string
+  updated_at: string | null
+  name: string
+  email: string
+  company: string
+  subject: string
+  message: string
+  is_read: boolean
+  read_at: string | null
+  email_status: 'pending' | 'sent' | 'failed' | 'skipped'
+  email_provider_id: string | null
+  email_error: string
+  email_sent_at: string | null
+}
+
+export interface ContactInboxStats {
+  total: number
+  unread: number
+  read: number
+  email_failed: number
+}

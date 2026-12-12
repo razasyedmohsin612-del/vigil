@@ -50,6 +50,12 @@ OPENAI_MAX_INPUT_CHARS = int(os.getenv("OPENAI_MAX_INPUT_CHARS", "6000"))
 OPENAI_MAX_OUTPUT_TOKENS = int(os.getenv("OPENAI_MAX_OUTPUT_TOKENS", "600"))
 OPENAI_TIMEOUT_SECONDS = float(os.getenv("OPENAI_TIMEOUT_SECONDS", "20.0"))
 
+# Contact Us Email Notifications (Resend API)
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+CONTACT_NOTIFICATION_EMAIL = os.getenv("CONTACT_NOTIFICATION_EMAIL", "mohsin32006@gmail.com").strip()
+EMAIL_FROM = os.getenv("EMAIL_FROM", "").strip()
+RESEND_TIMEOUT_SECONDS = float(os.getenv("RESEND_TIMEOUT_SECONDS", "10.0"))
+
 EVENTS_CSV = DATA_DIR / "vigil_events.csv"
 LABELS_CSV = DATA_DIR / "vigil_labels.csv"                # evaluation only
 MODEL_PATH = MODEL_DIR / "isolation_forest.joblib"

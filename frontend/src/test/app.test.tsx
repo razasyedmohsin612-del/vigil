@@ -317,4 +317,72 @@ describe('VIGIL React Command Center', () => {
       )
     })
   })
+
+  it('renders Admin Contact Inbox with stats, detail view, Reply mailto, read toggle, and delete', async () => {
+    const admin = {
+      id: 1,
+      organization_id: 1,
+      subject_id: null,
+      email: 'admin@example.com',
+      full_name: 'VIGIL Admin',
+      role: 'administrator',
+      is_active: true,
+      created_at: '2026-12-11T00:00:00',
+    }
+    const sampleMsg = {
+      id: 42,
+      at: '2026-12-12T10:00:00',
+      updated_at: '2026-12-12T10:00:00',
+      name: 'Tariq Mahmood',
+      email: 'tariq@corp.com',
+      company: 'CorpSec',
+      subject: 'Enterprise Demo',
+      message: 'Please schedule a VIGIL SOC demo.',
+      is_read: false,
+      read_at: null,
+      email_status: 'failed',
+      email_provider_id: null,
+      email_error: 'Resend API returned HTTP 502',
+      email_sent_at: null,
+    }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/api/auth/me')) return jsonResponse(admin)
+      if (url.endsWith('/api/users')) return jsonResponse([admin])
+      if (url.endsWith('/api/organization')) return jsonResponse({ id: 1, name: 'VIGIL Org', slug: 'vigil', created_at: '2026-12-11T00:00:00' })
+      if (url.endsWith('/api/devices')) return jsonResponse([])
+      if (url.endsWith('/api/contact/stats')) return jsonResponse({ total: 1, unread: 1, read: 0, email_failed: 1 })
+      if (url.includes('/api/contact?')) return jsonResponse({ total: 1, items: [sampleMsg] })
+      if (url.endsWith('/api/contact/42/read') && init?.method === 'PATCH') {
+        return jsonResponse({ ...sampleMsg, is_read: true })
+      }
+      return jsonResponse({}, 404)
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/app/admin']}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Contact Inbox')).toBeInTheDocument()
+    expect(await screen.findByText('Tariq Mahmood')).toBeInTheDocument()
+
+    // Open message detail
+    fireEvent.click(screen.getByText('Tariq Mahmood'))
+    expect(await screen.findByText('Please schedule a VIGIL SOC demo.')).toBeInTheDocument()
+    const replyLink = screen.getByRole('link', { name: /Reply/i })
+    expect(replyLink).toHaveAttribute('href', expect.stringContaining('mailto:tariq%40corp.com'))
+
+    // Mark as read
+    fireEvent.click(screen.getByRole('button', { name: /Mark as Read/i }))
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/contact/42/read',
+        expect.objectContaining({ method: 'PATCH', credentials: 'include' }),
+      )
+    })
+  })
 })

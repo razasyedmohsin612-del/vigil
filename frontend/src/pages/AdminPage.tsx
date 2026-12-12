@@ -3,16 +3,7 @@ import { useAuth } from '../features/auth/AuthContext'
 import { apiFetch } from '../services/api'
 import type { DeviceItem, Organization, Role, User } from '../types/api'
 import { Banner, CustomSelect, PageHeader } from '../components/ui'
-
-interface ContactRow {
-  id: number
-  at: string
-  name: string
-  email: string
-  company: string
-  subject: string
-  message: string
-}
+import { ContactInbox } from '../components/ContactInbox'
 
 export function AdminPage() {
   const { user: currentUser } = useAuth()
@@ -23,24 +14,21 @@ export function AdminPage() {
   const [userForm, setUserForm] = useState({ email: '', full_name: '', password: '', role: 'security_analyst' as Role })
   const [agentForm, setAgentForm] = useState({ device_key: '', hostname: '', os_version: '' })
   const [newAgentKey, setNewAgentKey] = useState<string | null>(null)
-  const [contacts, setContacts] = useState<ContactRow[]>([])
   const [error, setError] = useState<string | null>(null)
   const [flash, setFlash] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setError(null)
     try {
-      const [u, o, d, c] = await Promise.all([
+      const [u, o, d] = await Promise.all([
         apiFetch<User[]>('/api/users'),
         apiFetch<Organization>('/api/organization'),
         apiFetch<DeviceItem[]>('/api/devices'),
-        apiFetch<ContactRow[]>('/api/contact'),
       ])
       setUsers(u)
       setOrg(o)
       setOrgName(o.name)
       setDevices(d)
-      setContacts(c)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load administration data')
     }
@@ -197,37 +185,7 @@ export function AdminPage() {
         </form>
       </div>
 
-      <div className="vigil-glass rounded-xl p-5 space-y-4">
-        <h2 className="text-base font-semibold text-white">Website Contact Messages</h2>
-        {contacts.length === 0 ? (
-          <p className="text-xs text-slate-400">No contact submissions yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="vigil-table text-xs">
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Subject</th>
-                  <th>Message</th>
-                </tr>
-              </thead>
-              <tbody>
-                {contacts.map((row) => (
-                  <tr key={row.id}>
-                    <td className="font-mono text-slate-400">{row.at.replace('T', ' ').slice(0, 19)}</td>
-                    <td className="text-white">{row.name}</td>
-                    <td className="text-slate-300">{row.email}</td>
-                    <td className="text-slate-300">{row.subject || '—'}</td>
-                    <td className="max-w-xs truncate text-slate-400">{row.message}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <ContactInbox onError={setError} onFlash={setFlash} />
     </div>
   )
 }
